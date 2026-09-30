@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Line } from '@react-three/drei';
 import type { MappingEdge, MappingNode, PropagationEvent } from '../types';
-import { HOLO, STATE_COLOR } from './xray';
+import { DRAFT_DIM, STATE_COLOR } from './xray';
 
 interface Props {
   nodes: MappingNode[];
@@ -52,8 +52,8 @@ export function Wires({ nodes, edges, propagation }: Props) {
         const on = lit.has(key(e.from, e.to));
         return (
           <Line key={key(e.from, e.to)} points={[a, b]}
-            color={on ? STATE_COLOR.affect : HOLO} lineWidth={on ? 2.6 : 1.2}
-            transparent opacity={on ? 1 : 0.55}
+            color={on ? STATE_COLOR.affect : DRAFT_DIM} lineWidth={on ? 2.6 : 1.1}
+            transparent opacity={on ? 1 : 0.5}
             dashed={!e.verified} dashSize={0.08} gapSize={0.06} />
         );
       })}

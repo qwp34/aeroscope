@@ -1,29 +1,73 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import mappingJson from './data/mapping.json';
-import type { Mapping, MappingNode } from './types';
+import type { Mapping, MappingNode, ViewState } from './types';
 import { Viewer } from './scene/Viewer';
+import { planScan } from './scene/ScanSweep';
 import { useDiagnosis, stateOf } from './state/useDiagnosis';
 import { DiagnosisPanel } from './ui/DiagnosisPanel';
 import { PlacementPanel } from './ui/PlacementPanel';
-import { PartDetailModal } from './ui/PartDetailModal';
+import { HoverTip } from './ui/HoverTip';
+import { Minimap } from './ui/Minimap';
+import { LEGEND, STATE_ICON, STATE_LABEL } from './data/partInfo';
+import { minimap } from './scene/minimapStore';
+import { AIRCRAFT_TYPE, SCENARIOS, scenarioOf } from './data/scenarios';
 
 const mapping = mappingJson as Mapping;
 const PLACE_MODE = new URLSearchParams(location.search).has('place');
-const TEST_ID = 'A-017';
 
 export default function App() {
-  const { state: diag, run } = useDiagnosis();
+  const { state: diag, run, clear } = useDiagnosis();
+  const [testId, setTestId] = useState(SCENARIOS[SCENARIOS.length - 1].testId);
   const [nodes, setNodes] = useState<MappingNode[]>(mapping.nodes);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [depth, setDepth] = useState(0.4);
-  const [detailId, setDetailId] = useState<string | null>(null);     // 상세보기 팝업
+  const [hoverId, setHoverId] = useState<string | null>(null);       // 마우스 올린 부품 (툴팁)
+  const [zoomId, setZoomId] = useState<string | null>(null);         // 더블클릭 줌인
+  const [scan, setScan] = useState({ key: 0, reached: new Set<string>(), active: false });   // 점검 스캔 진행
 
-  const closeDetail = useCallback(() => setDetailId(null), []);
-  const jumpDetail = useCallback((id: string) => { setSelectedId(id); setDetailId(id); }, []);
+  /* 점검 스캔: 경로는 배치가 바뀔 때만 다시 짬 */
+  const plan = useMemo(() => planScan(nodes), [nodes]);
+  const onReach = useCallback((id: string) => setScan(s => ({ ...s, reached: new Set(s.reached).add(id) })), []);
+  const onScanDone = useCallback(() => setScan(s => ({ ...s, active: false })), []);
+  const playScan = () => setScan(s => ({ key: s.key + 1, reached: new Set(), active: true }));
+  const startRun = () => { playScan(); run(testId); };
 
-  const getState = useCallback((id: string) => stateOf(diag, id), [diag]);
+  /* 전체 뷰: 줌인 중이면 줌 해제(→ 처음 시점), 아니면 카메라를 처음 시점으로 */
+  const resetView = () => {
+    setHoverId(null);
+    if (zoomId) setZoomId(null);
+    else minimap.reset?.();
+  };
+  useEffect(() => { setHoverId(null); }, [zoomId]);    // 카메라가 날아가면 커서 밑 부품이 바뀌므로 툴팁 정리
+
+  useEffect(() => {                                    // Esc = 선택 해제
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelectedId(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const changeTest = (id: string) => {                 // 기체 바꾸면 이전 판정·선택 지움
+    clear();
+    setTestId(id);
+    setSelectedId(null);
+    setZoomId(null);
+    setScan(s => ({ ...s, active: false }));
+  };
+
+  /* 화면에 보여줄 상태
+     - 진단 전: 전부 '미점검'(회색)
+     - 스캔 중: 빛이 아직 안 지나간 부품은 '미점검', 지나간 부품부터 판정 색(정상 초록 / 이상 🔴🟡🔵)
+     - 스캔 후: 판정 그대로 (판정이 없는 부품은 정상) */
+  const started = diag.running || diag.steps.length > 0;
+  const getState = useCallback((id: string): ViewState => {
+    if (!started) return 'pending';
+    if (scan.active && !scan.reached.has(id)) return 'pending';
+    return stateOf(diag, id);
+  }, [diag, scan, started]);
+  const shownPropagation = diag.propagation && scan.active && !scan.reached.has(diag.propagation.cause)
+    ? null : diag.propagation;
 
   /* 배치 모드: 표면 클릭 지점에서 시선 방향으로 depth 만큼 들어간 곳에 부품 이동 */
   const onSurfaceClick = useMemo(() => {
@@ -48,12 +92,17 @@ export default function App() {
           </div>
         </div>
         <div className="meta">
-          <span>기체 <b className="mono">{TEST_ID}</b></span>
+          <label className="test-pick" title={`가상 호기 번호 · 데이터 ${scenarioOf(testId).source}`}>
+            <span>{AIRCRAFT_TYPE}</span>
+            <select className="mono" value={testId} disabled={diag.running} onChange={e => changeTest(e.target.value)}>
+              {SCENARIOS.map(s => <option key={s.testId} value={s.testId}>{s.label}</option>)}
+            </select>
+          </label>
           {diag.verdict && <span className={`verdict verdict-${diag.verdict.result}`}>{diag.verdict.text}</span>}
           {PLACE_MODE && <span className="pill pill-todo">배치 모드</span>}
         </div>
         {!PLACE_MODE && (
-          <button className="btn btn-primary" disabled={diag.running} onClick={() => run(TEST_ID)}>
+          <button className="btn btn-primary" disabled={diag.running} onClick={startRun}>
             {diag.running ? '진단 중…' : '▶ 진단 실행'}
           </button>
         )}
@@ -65,18 +114,31 @@ export default function App() {
             nodes={nodes}
             edges={mapping.edges}
             stateOf={getState}
-            propagation={diag.propagation}
+            propagation={shownPropagation}
             selectedId={PLACE_MODE ? placeId : selectedId}
             onSelect={id => (PLACE_MODE ? id && setPlaceId(id) : setSelectedId(id))}
-            onDetail={PLACE_MODE ? undefined : jumpDetail}
+            hoverId={hoverId}
+            onHover={setHoverId}
+            zoomId={zoomId}
+            onZoom={setZoomId}
+            dimOthers={!PLACE_MODE}
+            scan={scan.active ? { key: scan.key, plan, reached: scan.reached, onReach, onDone: onScanDone } : null}
             onSurfaceClick={onSurfaceClick}
           />
-          <div className="legend">
-            <span><i style={{ background: 'var(--cause)' }} />원인</span>
-            <span><i style={{ background: 'var(--affect)' }} />영향</span>
-            <span><i style={{ background: 'var(--suspect)' }} />측정 이상</span>
-            <span><i style={{ background: 'var(--ok)' }} />정상</span>
-            <span><i style={{ background: 'var(--off)' }} />미연동</span>
+          <HoverTip node={hoverId ? nodes.find(n => n.id === hoverId) ?? null : null} state={hoverId ? getState(hoverId) : 'ok'} />
+          <button className={`view-reset${zoomId ? ' is-zoomed' : ''}`} onClick={resetView}
+            title={zoomId ? `${zoomId} 확대 해제 · 전체 뷰로 (배경 더블클릭도 가능)` : '처음 시점(전체 뷰)으로'} aria-label="전체 뷰">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5" />
+            </svg>
+            전체 뷰
+          </button>
+          <Minimap nodes={nodes} stateOf={getState} selectedId={PLACE_MODE ? placeId : selectedId}
+            onSelect={id => (PLACE_MODE ? setPlaceId(id) : setSelectedId(id))} />
+          <div className="legend" aria-label="상태 범례">
+            {LEGEND.map(s => (
+              <span key={s}><i className={`badge badge-${s}`} aria-hidden>{STATE_ICON[s]}</i>{STATE_LABEL[s]}</span>
+            ))}
           </div>
           <p className="disclaimer">부품 배치와 형상은 가상 매핑 · 기체: "KF-21A Boramae Fighter Jet" by Muhamad Mirza Arrafi, CC BY 4.0</p>
         </section>
@@ -84,13 +146,11 @@ export default function App() {
         <aside className="panel">
           {PLACE_MODE
             ? <PlacementPanel mapping={mapping} nodes={nodes} activeId={placeId} setActiveId={setPlaceId} depth={depth} setDepth={setDepth} />
-            : <DiagnosisPanel diag={diag} nodes={nodes} selectedId={selectedId} onDetail={jumpDetail} />}
+            : <DiagnosisPanel diag={diag} nodes={nodes} edges={mapping.edges} selectedId={selectedId} viewState={getState} onSelect={setSelectedId} />}
         </aside>
       </main>
 
-      {detailId && (
-        <PartDetailModal id={detailId} nodes={nodes} edges={mapping.edges} diag={diag} onClose={closeDetail} onJump={jumpDetail} />
-      )}
+
     </div>
   );
 }

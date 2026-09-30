@@ -12,11 +12,14 @@ dist/
 # 환경변수 (API 주소, 키)
 .env
 .env.*
+!.env.example
 *.local
 
 # ⚠ 데이터 원본은 올리지 않음
 #  - KAMP 실습 데이터: 무단 복제·배포 금지 (가이드북)
-#  - NASA DXC'11 원본: 용량 큼 + .scn 에 정답 포함
+#  - NASA DXC'11 원본: 용량 큼 + .scn 에 정답 포함 → data/ 폴더째 제외 (각자 로컬에만)
+/data/
+Exp_*.txt
 *.csv
 *.xls
 *.xlsx
