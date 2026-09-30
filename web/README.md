@@ -30,7 +30,7 @@ VITE_API_URL=http://localhost:8000
 src/
 ├─ types/index.ts         부품·매핑·SSE 이벤트 타입 (API 계약)
 ├─ data/mapping.json      부품 25개 좌표 + 배선 (기체 교체 = 이 파일 교체)
-├─ data/scenarios.ts      시험 기체 목록 (A-015 정상 / A-016 측정 이상 / A-017 불량)
+├─ data/scenarios.ts      시험 기체 목록 KF-21 보라매 (15호기 정상 / 16호기 측정 이상 / 17호기 불량, 호기 번호는 가상)
 ├─ data/mockNominal.ts    목업: Exp_1127_003 (고장 없음 → 합격)
 ├─ data/mockIT240.ts      목업: Exp_1127_001f (IT240 센서 오프셋 → 판정 보류)
 ├─ data/mockCB280.ts      목업: Exp_1316 (CB280 개방 → 불합격)

@@ -4,17 +4,21 @@ import { MOCK_IT240 } from './mockIT240';
 import { MOCK_CB280 } from './mockCB280';
 
 /* 시험 대기 기체 목록 (목업). 백엔드 붙으면 GET /api/tests 로 대체.
-   목록에는 정답(고장 종류)을 안 보여줌 → Agent가 찾아내는 걸 보여주려고 */
+   - 기종은 KF-21 보라매, 호기 번호는 가상 (실제 시제기는 1~6호기)
+   - 목록에는 정답(고장 종류)을 안 보여줌 → Agent가 찾아내는 걸 보여주려고 */
+export const AIRCRAFT_TYPE = 'KF-21 보라매';
+
 export interface Scenario {
-  testId: string;
+  testId: string;                                   // API 경로에 쓰는 ID
+  label: string;                                    // 화면 표시 (호기)
   source: string;                                   // 원본 DXC 시나리오 (발표·디버그용)
   events: { delay: number; event: DiagnosisEvent }[];
 }
 
 export const SCENARIOS: Scenario[] = [
-  { testId: 'A-015', source: "DXC'11 Exp_1127_003", events: MOCK_NOMINAL },
-  { testId: 'A-016', source: "DXC'11 Exp_1127_001f", events: MOCK_IT240 },
-  { testId: 'A-017', source: "DXC'11 Exp_1316", events: MOCK_CB280 },
+  { testId: 'KF21-015', label: '15호기', source: "DXC'11 Exp_1127_003", events: MOCK_NOMINAL },
+  { testId: 'KF21-016', label: '16호기', source: "DXC'11 Exp_1127_001f", events: MOCK_IT240 },
+  { testId: 'KF21-017', label: '17호기', source: "DXC'11 Exp_1316", events: MOCK_CB280 },
 ];
 
 export const scenarioOf = (testId: string) => SCENARIOS.find(s => s.testId === testId) ?? SCENARIOS[0];

@@ -7,7 +7,7 @@ import { useDiagnosis, stateOf } from './state/useDiagnosis';
 import { DiagnosisPanel } from './ui/DiagnosisPanel';
 import { PlacementPanel } from './ui/PlacementPanel';
 import { PartDetailModal } from './ui/PartDetailModal';
-import { SCENARIOS, scenarioOf } from './data/scenarios';
+import { AIRCRAFT_TYPE, SCENARIOS, scenarioOf } from './data/scenarios';
 
 const mapping = mappingJson as Mapping;
 const PLACE_MODE = new URLSearchParams(location.search).has('place');
@@ -56,10 +56,10 @@ export default function App() {
           </div>
         </div>
         <div className="meta">
-          <label className="test-pick" title={scenarioOf(testId).source}>
-            <span>기체</span>
+          <label className="test-pick" title={`가상 호기 번호 · 데이터 ${scenarioOf(testId).source}`}>
+            <span>{AIRCRAFT_TYPE}</span>
             <select className="mono" value={testId} disabled={diag.running} onChange={e => changeTest(e.target.value)}>
-              {SCENARIOS.map(s => <option key={s.testId} value={s.testId}>{s.testId}</option>)}
+              {SCENARIOS.map(s => <option key={s.testId} value={s.testId}>{s.label}</option>)}
             </select>
           </label>
           {diag.verdict && <span className={`verdict verdict-${diag.verdict.result}`}>{diag.verdict.text}</span>}

@@ -1,5 +1,5 @@
 {
-  "aircraft": "KF-21A (가상 매핑)",
+  "aircraft": "KF-21 보라매 (가상 매핑)",
   "units": "m",
   "note": "부품 배치는 가상 매핑(1차 배치안: 기체 내부 빈 공간을 레이캐스트로 확인해 배치). 수정은 배치 도구(?place). verified=false 인 배선은 ADAPT 계통도(DXC 벤치마크 논문 Fig.3)로 확인 필요.",
   "nodes": [
