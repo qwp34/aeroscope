@@ -1,0 +1,33 @@
+# ── Aeroscope 저장소 루트 .gitignore ──
+
+# 파이썬 가상환경 / 캐시
+.venv/
+__pycache__/
+*.pyc
+
+# 노드
+node_modules/
+dist/
+
+# 환경변수 (API 주소, 키)
+.env
+.env.*
+*.local
+
+# ⚠ 데이터 원본은 올리지 않음
+#  - KAMP 실습 데이터: 무단 복제·배포 금지 (가이드북)
+#  - NASA DXC'11 원본: 용량 큼 + .scn 에 정답 포함
+*.csv
+*.xls
+*.xlsx
+*.mat
+*.scn
+
+# 교육 실습용 스크립트 (대회 코드 아님)
+\#*.py
+
+# OS / 에디터
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

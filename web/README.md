@@ -1,0 +1,60 @@
+# Aeroscope Web
+
+최종조립 전력계통 통합시험 AI 검사 Agent — 3D X-ray 프론트엔드
+
+## 실행
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+```
+
+- 배치 도구: `http://localhost:5173/?place`
+- 부품 상세보기: 부품 클릭 → 라벨의 **상세보기** 또는 오른쪽 카드의 **상세보기 →** (더블클릭도 됨, Esc로 닫기)
+- Node 20.19 이상 필요 (`node -v`로 확인)
+
+## 백엔드 연결
+
+지금은 목업(CB280 개방 시나리오)을 재생해. 백엔드가 준비되면 `web/.env.local` 파일을 만들고:
+
+```
+VITE_API_URL=http://localhost:8000
+```
+
+`POST {VITE_API_URL}/api/tests/:testId/diagnose` 가 SSE로 이벤트를 보내면 화면이 그대로 따라 움직여.
+이벤트 형식은 `src/types/index.ts` 참고.
+
+## 폴더 구조
+
+```
+src/
+├─ types/index.ts         부품·매핑·SSE 이벤트 타입 (API 계약)
+├─ data/mapping.json      부품 25개 좌표 + 배선 (기체 교체 = 이 파일 교체)
+├─ data/mockCB280.ts      목업 이벤트 (DXC'11 Exp_1316 실제 수치)
+├─ data/partInfo.ts       상세보기 문구 (부품 종류 설명, 점검 항목, 상태별 권장 조치)
+├─ api/diagnose.ts        진단 실행 → 목업 또는 백엔드 SSE
+├─ state/useDiagnosis.ts  이벤트 → 화면 상태
+├─ scene/
+│  ├─ Viewer.tsx          Canvas, 카메라, 회전 컨트롤
+│  ├─ Airframe.tsx        KF-21 X-ray (굵은 외피 / 가는 내부 / 옅은 면)
+│  ├─ Parts.tsx           부품 25개, 상태 색, 맥동 링, 라벨 (+ 선택 시 상세보기 버튼)
+│  ├─ PartPreview.tsx     상세보기 팝업 안 회전 미리보기
+│  ├─ partShapes.ts       부품 7종 형상 (코드로 조립)
+│  ├─ Wires.tsx           배선 + 원인→영향 전파 펄스
+│  └─ xray.ts             Fresnel 셰이더, 선 재질
+└─ ui/
+   ├─ DiagnosisPanel.tsx  에이전트 트레이스, 선택 부품 판정 근거
+   ├─ PartDetailModal.tsx 부품 상세보기 팝업 (판정 근거, 권장 조치, 상류/하류 연결)
+   └─ PlacementPanel.tsx  배치 도구
+```
+
+## 할 일 표시
+
+- `mapping.json`의 `placeholder: true` → 좌표가 임시값. 배치 도구로 확정
+- `mapping.json`의 `verified: false` → 배선이 ADAPT 계통도로 아직 확인 안 됨 (화면에서 점선)
+
+## 출처
+
+- 기체 모델: "KF-21A Boramae Fighter Jet" by Muhamad Mirza Arrafi, CC BY 4.0, Sketchfab (형상 변환·텍스처 제거)
+- 센서 데이터: NASA DXC'11 ADAPT-Lite
+- 부품 배치와 형상은 가상 매핑 (실제 KF-21 부품·배치 아님)
