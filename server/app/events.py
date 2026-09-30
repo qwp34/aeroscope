@@ -68,68 +68,96 @@ def report_markdown(dg: Diagnosis, test_id: str, report_no: str) -> str:
     return '\n'.join(L)
 
 
-def build_events(dg: Diagnosis, test_id: str, timings: dict) -> list[tuple[int, dict]]:
-    """(지연 ms, 이벤트) 목록. 지연은 화면 연출용."""
-    ev: list[tuple[int, dict]] = []
-    step = lambda seq, status, summary=None, ms=None: {'type': 'agent.step', 'seq': seq, 'tool': TOOLS[seq - 1],
-                                                     'status': status, **({'summary': summary} if summary else {}),
-                                                     **({'elapsed_ms': ms} if ms is not None else {})}
+def _step(seq, tool, status, summary=None, ms=None) -> dict:
+    return {'type': 'agent.step', 'seq': seq, 'tool': tool, 'status': status,
+            **({'summary': summary} if summary else {}), **({'elapsed_ms': ms} if ms is not None else {})}
+
+
+def summary_of(dg: Diagnosis, tool: str) -> str:
+    """도구 실행 결과 한 줄 (화면 트레이스용)."""
     info = dg.info
-    ev += [(0, step(1, 'running')),
-           (350, step(1, 'done', f"{int(info['duration_s'])} s · {info['channels']} ch · 결측 채널 {info['missing_channels']}", timings['load']))]
-    ev += [(200, step(2, 'running'))]
-    det = '이상 없음 · 전 채널 기준 범위 내' if dg.onset is None and dg.method == 'gate' else \
-          f"{dg.onset:.1f} s · {_dev_text(dg)}" if dg.onset is not None else _dev_text(dg) or '노이즈 소실 감지'
-    ev += [(600, step(2, 'done', det, timings['detect']))]
+    if tool == 'load_test_data':
+        return f"{int(info['duration_s'])} s · {info['channels']} ch · 결측 채널 {info['missing_channels']}"
+    if tool == 'detect_anomaly':
+        if dg.onset is None and dg.method == 'gate':
+            return '이상 없음 · 전 채널 기준 범위 내'
+        return f"{dg.onset:.1f} s · {_dev_text(dg)}" if dg.onset is not None else (_dev_text(dg) or '노이즈 소실 감지')
+    if tool == 'isolate_fault':
+        if dg.verdict == 'pass':
+            return '원인 후보 없음'
+        return f"{METHOD_KO[dg.method]} → " + ' · '.join(f'{c} ({p:.2f})' for c, p in dg.candidates[:3])
+    if tool == 'propagate_effect':
+        if dg.path:
+            return f"하류 {' · '.join(dg.affected)} → 영향"
+        return '영향 전파 없음' if dg.verdict != 'fail' else '말단 부품 → 하류 영향 없음'
+    if tool == 'check_sensor_consistency':
+        if dg.suspect:
+            return f"{dg.suspect}만 변화 · 연결된 전압·전류 정상 → 측정 이상"
+        return dg.consistency_note or ('측정 이상 아님 · 여러 센서가 계통 경로대로 함께 변화' if dg.verdict == 'fail' else '전 채널 일관')
+    if tool == 'recommend_inspection':
+        if dg.ambiguous:
+            return f"{'·'.join(dg.cause)} 구분 불가 → " + ' → '.join(INSPECT_FIRST.get(tuple(dg.cause), dg.cause))
+        if dg.suspect:
+            return f"{dg.suspect} 신호선·커넥터·교정 확인 후 재측정"
+        return '후보 명확 → 점검 순서 생략' if dg.verdict == 'fail' else '점검 불필요'
+    return ''
 
-    ev += [(200, step(3, 'running'))]
-    if dg.verdict == 'pass':
-        iso = '원인 후보 없음'
-    else:
-        cands = ' · '.join(f'{c} ({p:.2f})' for c, p in dg.candidates[:3])
-        iso = f"{METHOD_KO[dg.method]} → {cands}"
-    ev += [(700, step(3, 'done', iso, timings['isolate']))]
-    for c in dg.cause:
-        conf = next((p for k, p in dg.candidates if k == c), 0.5)
-        reason = f"{METHOD_KO[dg.method]}" + (' · 구분 불가 후보' if dg.ambiguous else '')
-        if dg.fault_mode_hint:
-            reason += f' · {dg.fault_mode_hint}'
-        ev += [(100, {'type': 'component.state', 'component_id': c, 'state': 'cause', 'confidence': round(conf, 2),
-                      'evidence': _evidence(dg, c), 'reason': reason})]
 
-    ev += [(200, step(4, 'running'))]
-    if dg.path:
-        ev += [(300, {'type': 'propagation', 'cause': dg.cause[0], 'path': [list(e) for e in dg.path], 'affected': dg.affected})]
-        ev += [(1200, step(4, 'done', f"하류 {' · '.join(dg.affected)} → 영향", timings['propagate']))]
+def side_events(dg: Diagnosis, tool: str) -> list[tuple[int, dict]]:
+    """도구가 끝났을 때 화면에 반영할 부품 상태·전파 이벤트."""
+    ev: list[tuple[int, dict]] = []
+    if tool == 'isolate_fault':
+        for c in dg.cause:
+            conf = next((p for k, p in dg.candidates if k == c), 0.5)
+            reason = METHOD_KO[dg.method] + (' · 구분 불가 후보' if dg.ambiguous else '')
+            if dg.fault_mode_hint:
+                reason += f' · {dg.fault_mode_hint}'
+            ev.append((100, {'type': 'component.state', 'component_id': c, 'state': 'cause',
+                             'confidence': round(conf, 2), 'evidence': _evidence(dg, c), 'reason': reason}))
+    elif tool == 'propagate_effect' and dg.path:
+        ev.append((300, {'type': 'propagation', 'cause': dg.cause[0], 'path': [list(e) for e in dg.path], 'affected': dg.affected}))
         for a in dg.affected:
-            ev += [(80, {'type': 'component.state', 'component_id': a, 'state': 'affect', 'confidence': 0.05,
-                         'evidence': [], 'reason': f"{dg.cause[0]} 하류, 전원 상실"})]
-    else:
-        ev += [(300, step(4, 'done', '영향 전파 없음' if dg.verdict != 'fail' else '말단 부품 → 하류 영향 없음', timings['propagate']))]
-
-    ev += [(200, step(5, 'running'))]
-    if dg.suspect:
-        s = dg.suspect
-        cc = f"{s}만 변화 · 연결된 전압·전류 정상 → 측정 이상"
-        ev += [(500, step(5, 'done', cc, timings['consistency']))]
-        ev += [(100, {'type': 'component.state', 'component_id': s, 'state': 'suspect', 'confidence': round(dg.candidates[0][1], 2),
-                      'evidence': _evidence(dg, s), 'reason': f"{METHOD_KO[dg.method]} · 계측 채널 이상"})]
-    else:
-        cc = dg.consistency_note or ('측정 이상 아님 · 여러 센서가 계통 경로대로 함께 변화' if dg.verdict == 'fail' else '전 채널 일관')
-        ev += [(500, step(5, 'done', cc, timings['consistency']))]
-
-    if dg.ambiguous:
-        rec = f"{'·'.join(dg.cause)} 구분 불가 → " + ' → '.join(INSPECT_FIRST.get(tuple(dg.cause), dg.cause))
-    elif dg.suspect:
-        rec = f"{dg.suspect} 신호선·커넥터·교정 확인 후 재측정"
-    else:
-        rec = '후보 명확 → 점검 순서 생략' if dg.verdict == 'fail' else '점검 불필요'
-    ev += [(200, step(6, 'done', rec, 30))]
-
-    no = f"ATR-{date.today():%Y-%m%d}-{test_id.split('-')[-1]}"
-    ev += [(200, step(7, 'running'))]
-    ev += [(900, {'type': 'report.draft', 'report_no': no, 'markdown': report_markdown(dg, test_id, no)})]
-    ev += [(100, step(7, 'done', f'{no} 초안', timings['report']))]
-    text = {'pass': '합격', 'fail': '불합격', 'hold': '판정 보류'}[dg.verdict]
-    ev += [(100, {'type': 'verdict', 'result': dg.verdict, 'text': text}), (100, {'type': 'run.complete'})]
+            ev.append((80, {'type': 'component.state', 'component_id': a, 'state': 'affect', 'confidence': 0.05,
+                            'evidence': [], 'reason': f"{dg.cause[0]} 하류, 전원 상실"}))
+    elif tool == 'check_sensor_consistency' and dg.suspect:
+        ev.append((100, {'type': 'component.state', 'component_id': dg.suspect, 'state': 'suspect',
+                         'confidence': round(dg.candidates[0][1], 2), 'evidence': _evidence(dg, dg.suspect),
+                         'reason': f"{METHOD_KO[dg.method]} · 계측 채널 이상"}))
     return ev
+
+
+DELAY = {'load_test_data': 350, 'detect_anomaly': 600, 'isolate_fault': 700, 'propagate_effect': 400,
+         'check_sensor_consistency': 500, 'recommend_inspection': 200}
+TIMING_KEY = {'load_test_data': 'load', 'detect_anomaly': 'detect', 'isolate_fault': 'isolate',
+              'propagate_effect': 'propagate', 'check_sensor_consistency': 'consistency'}
+
+
+def tool_events(dg: Diagnosis, tool: str, seq: int, note: str = '') -> list[tuple[int, dict]]:
+    ms = dg.timings.get(TIMING_KEY.get(tool, ''), 30)
+    summ = summary_of(dg, tool) + (f' {note}' if note else '')
+    return [(200, _step(seq, tool, 'running')), (DELAY[tool], _step(seq, tool, 'done', summ, ms))] + side_events(dg, tool)
+
+
+def report_no(test_id: str) -> str:
+    return f"ATR-{date.today():%Y-%m%d}-{test_id.split('-')[-1]}"
+
+
+def closing_events(dg: Diagnosis) -> list[tuple[int, dict]]:
+    text = {'pass': '합격', 'fail': '불합격', 'hold': '판정 보류'}[dg.verdict]
+    return [(100, {'type': 'verdict', 'result': dg.verdict, 'text': text}), (100, {'type': 'run.complete'})]
+
+
+CORE = ['load_test_data', 'detect_anomaly', 'isolate_fault', 'propagate_effect',
+        'check_sensor_consistency', 'recommend_inspection']
+
+
+def build_events(dg: Diagnosis, test_id: str, timings: dict | None = None) -> list[tuple[int, dict]]:
+    """LLM 없이 고정 순서로 진행하는 결정론 경로 (키 없음·HCX 장애 시 폴백)."""
+    ev: list[tuple[int, dict]] = []
+    for i, t in enumerate(CORE, 1):
+        ev += tool_events(dg, t, i)
+    no = report_no(test_id)
+    ev += [(200, _step(7, 'generate_report', 'running')),
+           (900, {'type': 'report.draft', 'report_no': no, 'markdown': report_markdown(dg, test_id, no)}),
+           (100, _step(7, 'generate_report', 'done', f'{no} 초안 (템플릿)', dg.timings.get('report', 20)))]
+    return ev + closing_events(dg)

@@ -20,6 +20,10 @@ uvicorn app.main:app --port 8000            # API
 |---|---|---|
 | `ADAPT_RAW` | `../data/dxc13_…` | 원본 폴더 (.txt·.xls만 읽음, **.scn은 정답 포함이라 절대 안 읽음**) |
 | `AEROSCOPE_SPEED` | `1.0` | 화면 연출용 이벤트 간격 배속. `0`이면 즉시 |
+| `HCX_API_KEY` | — | CLOVA Studio 키. **`server/.env`에 넣기 (git 제외)**. 없으면 LLM 없이 결정론 경로 |
+| `HCX_MODEL` | `HCX-005` | Function calling 지원 모델 |
+
+HCX 연결 점검: `python scripts/hcx_check.py A-017` → 실제 HCX가 도구를 호출하고 성적서를 쓰는 과정을 출력
 
 ## API
 
@@ -27,6 +31,30 @@ uvicorn app.main:app --port 8000            # API
 |---|---|
 | `GET /api/tests` | 시험 목록 `[{id, file}]` (정답 라벨 없음). `A-017` = CB280 개방 데모 시나리오 |
 | `POST /api/tests/{id}/diagnose` | SSE: `agent.step` → `component.state` → `propagation` → `report.draft` → `verdict` → `run.complete` |
+
+### 계약 확장안 (프론트 합의 필요 · 서버는 구현 완료)
+
+**① 되묻기** — 센서로 구분 안 되는 쌍이면 `verdict` 직전에 옴
+```json
+{"type":"agent.ask","ask_id":"a1b2c3d4","check":"EY275","candidates":["EY275","FAN416"],
+ "question":"EY275(냉각 송풍기 릴레이)와 FAN416(냉각 송풍기)는 센서 반응이 같아 구분할 수 없습니다. 먼저 EY275 점검(...) 결과를 알려 주세요.",
+ "options":[{"value":"ok","label":"EY275 정상"},{"value":"fault","label":"EY275 이상"}]}
+```
+`POST /api/tests/{id}/answer` body `{"ask_id":"a1b2c3d4","value":"ok"}` → SSE로 이어서
+`agent.step`(seq 8~) · `component.state`(확정 부품 cause, 해제 부품 ok) · `propagation` · `report.draft`(갱신) · `verdict` · `run.complete`
+
+**② 질의응답** — `POST /api/tests/{id}/chat` body `{"message":"DC485도 교체해야 해?"}` → SSE
+```json
+{"type":"chat.message","role":"assistant","text":"..."}
+{"type":"run.complete"}
+```
+
+## LLM(HCX) 에이전트 (`app/agent.py`)
+
+- HCX가 Function calling으로 도구를 **스스로 골라 호출** → 호출할 때마다 화면 트레이스에 표시
+- **판정은 진단 엔진 결과만 사용**. HCX는 호출 순서 판단·성적서 서술·되묻기 응답 반영·질의응답 담당
+- 성적서의 **모든 숫자를 도구 결과와 자동 대조** — 없는 숫자가 하나라도 있으면 템플릿 성적서로 교체 (트레이스에 `수치 검증 실패` 표시)
+- HCX가 도구를 건너뛰면 `(자동 보완)`, HCX 장애 시 엔진이 직접 진행 → 시연 중 끊기지 않음
 
 ## 진단 흐름 (`aeroscope_engine/`)
 
