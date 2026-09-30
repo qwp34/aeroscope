@@ -73,3 +73,17 @@ export function partGeometries(kind: PartKind): THREE.BufferGeometry[] {
   if (!cache.has(kind)) cache.set(kind, BUILD[kind]().map(g => g.scale(SCALE[kind], SCALE[kind], SCALE[kind])));
   return cache.get(kind)!;
 }
+
+/** 부품 형상의 바운딩 박스 (부품 원점 기준, 미터). 줌인 거리 계산용 */
+const boxCache = new Map<PartKind, THREE.Box3>();
+export function partBox(kind: PartKind): THREE.Box3 {
+  if (!boxCache.has(kind)) {
+    const box = new THREE.Box3();
+    for (const g of partGeometries(kind)) {
+      g.computeBoundingBox();
+      box.union(g.boundingBox!);
+    }
+    boxCache.set(kind, box);
+  }
+  return boxCache.get(kind)!.clone();
+}

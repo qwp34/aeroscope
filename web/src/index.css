@@ -175,3 +175,7 @@ button { font: inherit; color: inherit; }
 .test-pick select:hover:not(:disabled) { border-color: var(--holo-deep); }
 .test-pick select:disabled { opacity: .5; cursor: default; }
 .test-pick option { background: var(--surface); color: var(--ink); }
+
+/* ── 줌 해제 버튼 ── */
+.zoom-out { position: absolute; top: 14px; left: 16px; z-index: 30; display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--holo-deep); background: #0c1322e6; color: var(--holo); font-size: 12.5px; cursor: pointer; backdrop-filter: blur(4px); animation: fade .2s ease-out; }
+.zoom-out:hover { background: #123244; }

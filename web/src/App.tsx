@@ -20,6 +20,7 @@ export default function App() {
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [depth, setDepth] = useState(0.4);
   const [detailId, setDetailId] = useState<string | null>(null);     // 상세보기 팝업
+  const [zoomId, setZoomId] = useState<string | null>(null);         // 더블클릭 줌인
 
   const closeDetail = useCallback(() => setDetailId(null), []);
   const jumpDetail = useCallback((id: string) => { setSelectedId(id); setDetailId(id); }, []);
@@ -29,6 +30,7 @@ export default function App() {
     setTestId(id);
     setSelectedId(null);
     setDetailId(null);
+    setZoomId(null);
   };
 
   const getState = useCallback((id: string) => stateOf(diag, id), [diag]);
@@ -82,8 +84,16 @@ export default function App() {
             selectedId={PLACE_MODE ? placeId : selectedId}
             onSelect={id => (PLACE_MODE ? id && setPlaceId(id) : setSelectedId(id))}
             onDetail={PLACE_MODE ? undefined : jumpDetail}
+            zoomId={zoomId}
+            onZoom={setZoomId}
+            dimOthers={!PLACE_MODE}
             onSurfaceClick={onSurfaceClick}
           />
+          {zoomId && (
+            <button className="zoom-out" onClick={() => setZoomId(null)} title="배경 더블클릭으로도 돌아갈 수 있어">
+              <span aria-hidden>⤢</span> 전체 보기 <span className="mono muted">{zoomId}</span>
+            </button>
+          )}
           <div className="legend">
             <span><i style={{ background: 'var(--cause)' }} />원인</span>
             <span><i style={{ background: 'var(--affect)' }} />영향</span>
