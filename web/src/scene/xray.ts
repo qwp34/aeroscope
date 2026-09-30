@@ -20,9 +20,11 @@ export const STATE_COLOR: Record<ComponentState, number> = {
   off: 0x5e7095,
 };
 
-export function fresnelMaterial(color: number, opacity = 0.5): THREE.ShaderMaterial {
+/** Fresnel 반투명 면. base = 정면에서도 남는 기본 불투명도
+    (0 = 가장자리만 빛나는 X-ray 유리 / 0.4 = 속이 찬 덩어리처럼 보임) */
+export function fresnelMaterial(color: number, opacity = 0.5, base = 0): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity }, uBase: { value: base } },
     vertexShader: /* glsl */ `
       varying vec3 vN; varying vec3 vV;
       void main(){
@@ -32,11 +34,11 @@ export function fresnelMaterial(color: number, opacity = 0.5): THREE.ShaderMater
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uColor; uniform float uOpacity;
+      uniform vec3 uColor; uniform float uOpacity; uniform float uBase;
       varying vec3 vN; varying vec3 vV;
       void main(){
         float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.6);
-        gl_FragColor = vec4(uColor, f * uOpacity + 0.02);
+        gl_FragColor = vec4(uColor, (uBase + (1.0 - uBase) * f) * uOpacity + 0.02);
       }`,
     transparent: true,
     depthWrite: false,

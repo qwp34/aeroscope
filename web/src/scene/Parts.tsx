@@ -9,8 +9,9 @@ import { useLineResolution } from './Airframe';
 
 const LIT: ComponentState[] = ['cause', 'affect', 'suspect'];
 const noRaycast = () => null;                           // 글로우는 클릭을 가로채지 않음
-const GHOST = 0.2;                                      // 비활성 부품 투명도 배율 (20%)
+const GHOST = 0.45;                                     // 비활성 부품 투명도 배율 (45%: 뒤로 물러나되 형체는 보이게)
 const FADE = 7;                                         // 투명도 전환 속도 (클수록 빠름)
+const FILL = 0.9;                                       // 부품 면 불투명도
 const HOVER_IN = 14;                                    // 호버 하이라이트 켜지는 속도
 const WHITE = new THREE.Color(0xffffff);
 
@@ -38,7 +39,7 @@ function Part({ node, state, selected, ghost, hovered, onSelect, onZoom, onHover
 
   const built = useMemo(() => {
     const geos = partGeometries(node.kind);
-    const fill = fresnelMaterial(STATE_COLOR.ok, 0.75);
+    const fill = fresnelMaterial(STATE_COLOR.ok, FILL, 0.42);   // 속이 찬 덩어리처럼 (정면도 42% 불투명)
     const line = lineMaterial(STATE_COLOR.ok, 1.4, 0.95);
     const group = new THREE.Group();
     geos.forEach(g => group.add(new THREE.Mesh(g, fill)));
@@ -74,7 +75,7 @@ function Part({ node, state, selected, ghost, hovered, onSelect, onZoom, onHover
     else hover.current = hg;
     const h = hover.current;
 
-    built.fill.uniforms.uOpacity.value = 0.75 * fade.current * (1 + 0.45 * h);
+    built.fill.uniforms.uOpacity.value = Math.min(1, FILL * fade.current * (1 + 0.3 * h));
     built.fill.uniforms.uColor.value.copy(base).lerp(WHITE, 0.22 * h);
     built.line.opacity = Math.min(1, (state === 'off' ? 0.4 : 0.95) * fade.current + 0.3 * h);
     built.line.color.copy(base).lerp(WHITE, 0.45 * h);
