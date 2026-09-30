@@ -1,0 +1,40 @@
+{
+ "n": 227,
+ "top1_group": 0.9647577092511013,
+ "top1_strict": 0.9118942731277533,
+ "top3": 0.9647577092511013,
+ "verdict_acc": 0.9647577092511013,
+ "nominal_false_fail": 0.0,
+ "by_category": {
+  "load": 1.0,
+  "nominal": 1.0,
+  "sensor": 0.922,
+  "switch_hw": 1.0
+ },
+ "by_method": {
+  "fan_rule": {
+   "size": 3,
+   "mean": 1.0
+  },
+  "fingerprint": {
+   "size": 20,
+   "mean": 1.0
+  },
+  "gate": {
+   "size": 38,
+   "mean": 0.789
+  },
+  "ml": {
+   "size": 157,
+   "mean": 1.0
+  },
+  "position": {
+   "size": 3,
+   "mean": 1.0
+  },
+  "stuck": {
+   "size": 6,
+   "mean": 1.0
+  }
+ }
+}
