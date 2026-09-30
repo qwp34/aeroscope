@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import * as THREE from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
 import mappingJson from './data/mapping.json';
 import type { Mapping, MappingNode } from './types';
 import { Viewer } from './scene/Viewer';
-import { scanOrder } from './scene/ScanSweep';
+import { planScan } from './scene/ScanSweep';
 import { useDiagnosis, stateOf } from './state/useDiagnosis';
 import { DiagnosisPanel } from './ui/DiagnosisPanel';
 import { PlacementPanel } from './ui/PlacementPanel';
 import { HoverTip } from './ui/HoverTip';
+import { Minimap } from './ui/Minimap';
 import { AIRCRAFT_TYPE, SCENARIOS, scenarioOf } from './data/scenarios';
 
 const mapping = mappingJson as Mapping;
@@ -23,18 +23,14 @@ export default function App() {
   const [depth, setDepth] = useState(0.4);
   const [hoverId, setHoverId] = useState<string | null>(null);       // 마우스 올린 부품 (툴팁)
   const [zoomId, setZoomId] = useState<string | null>(null);         // 더블클릭 줌인
-  const [scan, setScan] = useState({ key: 0, reached: -1, active: false });   // 점검 스캔 진행
+  const [scan, setScan] = useState({ key: 0, reached: new Set<string>(), active: false });   // 점검 스캔 진행
 
-  /* 점검 스캔: 순서·위치는 배치가 바뀔 때만 다시 계산 */
-  const order = useMemo(() => scanOrder(nodes, mapping.edges), [nodes]);
-  const orderIdx = useMemo(() => new Map(order.map((id, i) => [id, i])), [order]);
-  const scanPoints = useMemo(() => order.map(id => new THREE.Vector3(...nodes.find(n => n.id === id)!.pos)), [order, nodes]);
-  const onReach = useCallback((i: number) => setScan(s => (i > s.reached ? { ...s, reached: i } : s)), []);
+  /* 점검 스캔: 경로는 배치가 바뀔 때만 다시 짬 */
+  const plan = useMemo(() => planScan(nodes), [nodes]);
+  const onReach = useCallback((id: string) => setScan(s => ({ ...s, reached: new Set(s.reached).add(id) })), []);
   const onScanDone = useCallback(() => setScan(s => ({ ...s, active: false })), []);
-  const startRun = () => {
-    setScan(s => ({ key: s.key + 1, reached: -1, active: true }));
-    run(testId);
-  };
+  const playScan = () => setScan(s => ({ key: s.key + 1, reached: new Set(), active: true }));
+  const startRun = () => { playScan(); run(testId); };
 
   useEffect(() => {                                    // Esc = 선택 해제
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelectedId(null); };
@@ -52,10 +48,10 @@ export default function App() {
 
   /* 3D에 보여줄 상태: 스캔이 아직 안 지나간 부품은 판정이 나 있어도 '정상'으로 두고, 스캔이 닿는 순간 불이 켜짐 */
   const getState = useCallback((id: string) => {
-    if (scan.active && (orderIdx.get(id) ?? -1) > scan.reached) return 'ok';
+    if (scan.active && !scan.reached.has(id)) return 'ok';
     return stateOf(diag, id);
-  }, [diag, scan, orderIdx]);
-  const shownPropagation = diag.propagation && scan.active && (orderIdx.get(diag.propagation.cause) ?? -1) > scan.reached
+  }, [diag, scan]);
+  const shownPropagation = diag.propagation && scan.active && !scan.reached.has(diag.propagation.cause)
     ? null : diag.propagation;
 
   /* 배치 모드: 표면 클릭 지점에서 시선 방향으로 depth 만큼 들어간 곳에 부품 이동 */
@@ -111,15 +107,17 @@ export default function App() {
             zoomId={zoomId}
             onZoom={setZoomId}
             dimOthers={!PLACE_MODE}
-            scan={scan.active ? { key: scan.key, points: scanPoints, hitId: scan.reached >= 0 ? order[scan.reached] : null, onReach, onDone: onScanDone } : null}
+            scan={scan.active ? { key: scan.key, plan, reached: scan.reached, onReach, onDone: onScanDone } : null}
             onSurfaceClick={onSurfaceClick}
           />
           <HoverTip node={hoverId ? nodes.find(n => n.id === hoverId) ?? null : null} state={hoverId ? getState(hoverId) : 'ok'} />
           {zoomId && (
-            <button className="zoom-out" onClick={() => setZoomId(null)} title="배경 더블클릭으로도 돌아갈 수 있어">
+            <button className="zoom-out" onClick={() => setZoomId(null)} title="배경을 더블클릭해도 돌아갈 수 있습니다">
               <span aria-hidden>⤢</span> 전체 보기 <span className="mono muted">{zoomId}</span>
             </button>
           )}
+          <Minimap nodes={nodes} stateOf={getState} selectedId={PLACE_MODE ? placeId : selectedId}
+            onSelect={id => (PLACE_MODE ? setPlaceId(id) : setSelectedId(id))} />
           <div className="legend">
             <span><i style={{ background: 'var(--cause)' }} />원인</span>
             <span><i style={{ background: 'var(--affect)' }} />영향</span>

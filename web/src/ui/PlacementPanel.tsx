@@ -21,13 +21,13 @@ export function PlacementPanel({ mapping, nodes, activeId, setActiveId, depth, s
   async function copy() {
     const json = JSON.stringify({ ...mapping, nodes }, null, 2);
     try { await navigator.clipboard.writeText(json); setCopied(true); setTimeout(() => setCopied(false), 1500); }
-    catch { console.log(json); alert('클립보드 복사 실패 — 콘솔(F12)에 JSON을 출력했어'); }
+    catch { console.log(json); alert('클립보드 복사에 실패했습니다. 콘솔(F12)에 JSON을 출력했습니다.'); }
   }
 
   return (
     <div className="panel-body">
       <p className="section-label">배치 도구</p>
-      <p className="hint">부품을 고르고 기체를 클릭해. 표면에서 <b>안쪽 깊이</b>만큼 들어간 곳에 놓여. 남은 임시 좌표 <b>{todo}</b>개.</p>
+      <p className="hint">부품을 고른 뒤 기체를 클릭하세요. 표면에서 <b>안쪽 깊이</b>만큼 들어간 위치에 배치됩니다. 남은 임시 좌표 <b>{todo}</b>개.</p>
 
       <label className="field" htmlFor="depth">
         <span>안쪽 깊이 <output>{depth.toFixed(2)} m</output></span>

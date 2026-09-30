@@ -127,14 +127,14 @@ interface Props {
   stateOf: (id: string) => ComponentState;
   selectedId: string | null;
   hoverId: string | null;
-  hitId?: string | null;
+  scanned?: Set<string> | null;                           // 점검 스캔이 이미 지나간 부품
   dimOthers?: boolean;                                    // 배치 모드에선 끔
   onSelect: (id: string) => void;
   onZoom?: (id: string) => void;
   onHover?: (id: string | null) => void;
 }
 
-export function Parts({ nodes, stateOf, selectedId, hoverId, hitId = null, dimOthers = true, onSelect, onZoom, onHover }: Props) {
+export function Parts({ nodes, stateOf, selectedId, hoverId, scanned = null, dimOthers = true, onSelect, onZoom, onHover }: Props) {
   // 검수 대상 = 판정이 난 부품(원인·영향·측정이상) + 선택한 부품. 대상이 하나도 없으면 디밍 안 함
   const focus = new Set(nodes.filter(n => LIT.includes(stateOf(n.id))).map(n => n.id));
   if (selectedId) focus.add(selectedId);
@@ -144,7 +144,7 @@ export function Parts({ nodes, stateOf, selectedId, hoverId, hitId = null, dimOt
     <>
       {nodes.map(n => (
         <Part key={n.id} node={n} state={stateOf(n.id)} selected={n.id === selectedId}
-          ghost={dimming && !focus.has(n.id)} hovered={n.id === hoverId} hit={n.id === hitId}
+          ghost={dimming && !focus.has(n.id)} hovered={n.id === hoverId} hit={!!scanned?.has(n.id)}
           onSelect={onSelect} onZoom={onZoom} onHover={onHover} />
       ))}
     </>

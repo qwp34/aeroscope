@@ -61,7 +61,7 @@ export function PartDetail({ node, nodes, edges, diag, onSelect }: Props) {
           <dt>배치</dt><dd>{node.placeholder ? <span className="pill pill-todo">임시</span> : '1차 배치안'}</dd>
         </dl>
       </div>
-      <p className="muted small">{info.role} <span className="note">형상은 대표 형상 · 실제 부품 아님</span></p>
+      <p className="muted small">{info.role} <span className="note">형상은 대표 형상이며, 실제 KF-21 탑재 부품이 아닙니다.</span></p>
 
       <div className="detail-sec">
         <p className="section-label">Agent 판정</p>
@@ -89,7 +89,7 @@ export function PartDetail({ node, nodes, edges, diag, onSelect }: Props) {
             )}
           </>
         ) : (
-          <p className="muted small">{diag.steps.length ? '이상 없음 (정상)' : '아직 진단 전이야. 진단 실행을 누르면 여기에 판정이 떠.'}</p>
+          <p className="muted small">{diag.steps.length ? '이상이 발견되지 않았습니다 (정상).' : '아직 진단 전입니다. 진단 실행을 누르면 판정 결과가 표시됩니다.'}</p>
         )}
         {inPath && prop && (
           <p className="path mono">

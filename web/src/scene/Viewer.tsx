@@ -6,8 +6,8 @@ import { Airframe } from './Airframe';
 import { Parts } from './Parts';
 import { Wires } from './Wires';
 import { CameraRig } from './CameraRig';
-import { ScanSweep } from './ScanSweep';
-import type * as THREE from 'three';
+import { MinimapBridge } from './MinimapBridge';
+import { ScanSweep, type ScanPlan } from './ScanSweep';
 
 interface Props {
   nodes: MappingNode[];
@@ -21,7 +21,7 @@ interface Props {
   zoomId: string | null;                                  // 줌인한 부품 (null = 전체 뷰)
   onZoom: (id: string | null) => void;
   dimOthers?: boolean;
-  scan?: { key: number; points: THREE.Vector3[]; hitId: string | null; onReach: (i: number) => void; onDone: () => void } | null;
+  scan?: { key: number; plan: ScanPlan; reached: Set<string>; onReach: (id: string) => void; onDone: () => void } | null;
   onSurfaceClick?: (e: ThreeEvent<MouseEvent>) => void;
 }
 
@@ -41,12 +41,13 @@ export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelec
       <Suspense fallback={<Html center><div className="loading">기체 모델 불러오는 중…</div></Html>}>
         <Airframe onSurfaceClick={onSurfaceClick} />
         <Wires nodes={nodes} edges={edges} propagation={propagation} />
-        {scan && <ScanSweep key={scan.key} points={scan.points} onReach={scan.onReach} onDone={scan.onDone} />}
-        <Parts nodes={nodes} stateOf={stateOf} selectedId={selectedId} hoverId={hoverId} hitId={scan?.hitId ?? null} dimOthers={dimOthers}
+        {scan && <ScanSweep key={scan.key} plan={scan.plan} onReach={scan.onReach} onDone={scan.onDone} />}
+        <Parts nodes={nodes} stateOf={stateOf} selectedId={selectedId} hoverId={hoverId} scanned={scan?.reached ?? null} dimOthers={dimOthers}
           onSelect={onSelect} onHover={onHover} onZoom={id => { onSelect(id); onZoom(id); }} />
       </Suspense>
       <OrbitControls makeDefault target={TARGET} enableDamping minDistance={0.6} maxDistance={40} />
       <CameraRig node={zoomNode} />
+      <MinimapBridge />
     </Canvas>
   );
 }

@@ -11,6 +11,9 @@ import type { ComponentState } from '../types';
 
 export const HOLO = 0x6fd3e8;
 export const HOLO_HI = 0xbdf3ff;
+/** 도면 선 색 (CAD 느낌: 거의 무채색, 아주 살짝 차가운 회색) */
+export const DRAFT = 0xd4d9dc;
+export const DRAFT_DIM = 0x8e979c;
 
 export const STATE_COLOR: Record<ComponentState, number> = {
   cause: 0xff5c5c,
@@ -55,18 +58,20 @@ export function edgeLines(geos: THREE.BufferGeometry[], angle: number, mat: Line
 }
 
 /** 여러 지오메트리의 삼각형 선 전체 (1px) */
-export function wireLines(geos: THREE.BufferGeometry[], opacity: number): THREE.LineSegments {
+export function wireLines(geos: THREE.BufferGeometry[], opacity: number, color = DRAFT_DIM): THREE.LineSegments {
   const arrays = geos.map(g => new THREE.WireframeGeometry(g).attributes.position.array as Float32Array);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(concat(arrays), 3));
   return new THREE.LineSegments(g, new THREE.LineBasicMaterial({
-    color: HOLO, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
+    color, transparent: true, opacity, depthWrite: false,          // 일반 합성: 겹쳐도 번지지 않음
   }));
 }
 
-export function lineMaterial(color: number, width: number, opacity: number): LineMaterial {
+/** 굵기 있는 선 재질. glow = true 면 가산 합성(겹치면 밝아짐, 발광 느낌) / false 면 또렷한 도면 선 */
+export function lineMaterial(color: number, width: number, opacity: number, glow = true): LineMaterial {
   return new LineMaterial({
-    color, linewidth: width, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
+    color, linewidth: width, transparent: true, opacity, depthWrite: false,
+    blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
 }
 
