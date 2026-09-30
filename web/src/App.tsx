@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import mappingJson from './data/mapping.json';
 import type { Mapping, MappingNode } from './types';
@@ -6,7 +6,7 @@ import { Viewer } from './scene/Viewer';
 import { useDiagnosis, stateOf } from './state/useDiagnosis';
 import { DiagnosisPanel } from './ui/DiagnosisPanel';
 import { PlacementPanel } from './ui/PlacementPanel';
-import { PartDetailModal } from './ui/PartDetailModal';
+import { HoverTip } from './ui/HoverTip';
 import { AIRCRAFT_TYPE, SCENARIOS, scenarioOf } from './data/scenarios';
 
 const mapping = mappingJson as Mapping;
@@ -19,17 +19,19 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [depth, setDepth] = useState(0.4);
-  const [detailId, setDetailId] = useState<string | null>(null);     // 상세보기 팝업
+  const [hoverId, setHoverId] = useState<string | null>(null);       // 마우스 올린 부품 (툴팁)
   const [zoomId, setZoomId] = useState<string | null>(null);         // 더블클릭 줌인
 
-  const closeDetail = useCallback(() => setDetailId(null), []);
-  const jumpDetail = useCallback((id: string) => { setSelectedId(id); setDetailId(id); }, []);
+  useEffect(() => {                                    // Esc = 선택 해제
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelectedId(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const changeTest = (id: string) => {                 // 기체 바꾸면 이전 판정·선택 지움
     clear();
     setTestId(id);
     setSelectedId(null);
-    setDetailId(null);
     setZoomId(null);
   };
 
@@ -83,12 +85,14 @@ export default function App() {
             propagation={diag.propagation}
             selectedId={PLACE_MODE ? placeId : selectedId}
             onSelect={id => (PLACE_MODE ? id && setPlaceId(id) : setSelectedId(id))}
-            onDetail={PLACE_MODE ? undefined : jumpDetail}
+            hoverId={hoverId}
+            onHover={setHoverId}
             zoomId={zoomId}
             onZoom={setZoomId}
             dimOthers={!PLACE_MODE}
             onSurfaceClick={onSurfaceClick}
           />
+          <HoverTip node={hoverId ? nodes.find(n => n.id === hoverId) ?? null : null} state={hoverId ? getState(hoverId) : 'ok'} />
           {zoomId && (
             <button className="zoom-out" onClick={() => setZoomId(null)} title="배경 더블클릭으로도 돌아갈 수 있어">
               <span aria-hidden>⤢</span> 전체 보기 <span className="mono muted">{zoomId}</span>
@@ -107,13 +111,11 @@ export default function App() {
         <aside className="panel">
           {PLACE_MODE
             ? <PlacementPanel mapping={mapping} nodes={nodes} activeId={placeId} setActiveId={setPlaceId} depth={depth} setDepth={setDepth} />
-            : <DiagnosisPanel diag={diag} nodes={nodes} selectedId={selectedId} onDetail={jumpDetail} />}
+            : <DiagnosisPanel diag={diag} nodes={nodes} edges={mapping.edges} selectedId={selectedId} onSelect={setSelectedId} />}
         </aside>
       </main>
 
-      {detailId && (
-        <PartDetailModal id={detailId} nodes={nodes} edges={mapping.edges} diag={diag} onClose={closeDetail} onJump={jumpDetail} />
-      )}
+
     </div>
   );
 }

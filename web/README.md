@@ -10,7 +10,8 @@ npm run dev          # http://localhost:5173
 ```
 
 - 배치 도구: `http://localhost:5173/?place`
-- 부품 상세보기: 부품 클릭 → 라벨의 **상세보기** 또는 오른쪽 카드의 **상세보기 →** (Esc로 닫기)
+- 부품 **호버** → 커서 옆 툴팁(이름·상태) + 윤곽선 하이라이트
+- 부품 **클릭** → 오른쪽 사이드바에 상세 정보 바로 표시 + 부품 위 선택 마커 (Esc / ✕ / 배경 클릭으로 해제)
 - 줌인: 부품 **더블클릭** → 카메라가 그 부품으로 이동. 돌아가기는 **배경 더블클릭** 또는 왼쪽 위 **전체 보기**
 - 고스팅: 판정 난 부품 + 선택한 부품만 선명하고, 나머지는 20%로 흐려짐
 - Node 20.19 이상 필요 (`node -v`로 확인)
@@ -36,21 +37,22 @@ src/
 ├─ data/mockNominal.ts    목업: Exp_1127_003 (고장 없음 → 합격)
 ├─ data/mockIT240.ts      목업: Exp_1127_001f (IT240 센서 오프셋 → 판정 보류)
 ├─ data/mockCB280.ts      목업: Exp_1316 (CB280 개방 → 불합격)
-├─ data/partInfo.ts       상세보기 문구 (부품 종류 설명, 점검 항목, 상태별 권장 조치)
+├─ data/partInfo.ts       부품 상세 문구 (부품 종류 설명, 점검 항목, 상태별 권장 조치)
 ├─ api/diagnose.ts        진단 실행 → 목업 또는 백엔드 SSE
 ├─ state/useDiagnosis.ts  이벤트 → 화면 상태
 ├─ scene/
 │  ├─ Viewer.tsx          Canvas, 카메라, 회전 컨트롤
 │  ├─ CameraRig.tsx       더블클릭 줌인 / 원래 뷰 복귀 애니메이션
 │  ├─ Airframe.tsx        KF-21 X-ray (굵은 외피 / 가는 내부 / 옅은 면)
-│  ├─ Parts.tsx           부품 25개, 상태 색, 맥동 링, 라벨 (+ 선택 시 상세보기 버튼)
-│  ├─ PartPreview.tsx     상세보기 팝업 안 회전 미리보기
+│  ├─ Parts.tsx           부품 25개, 상태 색, 글로우, 호버 하이라이트, 선택 마커, 고스팅
+│  ├─ PartPreview.tsx     사이드바 상세의 회전 미리보기
 │  ├─ partShapes.ts       부품 7종 형상 (코드로 조립)
 │  ├─ Wires.tsx           배선 + 원인→영향 전파 펄스
 │  └─ xray.ts             Fresnel 셰이더, 선 재질
 └─ ui/
-   ├─ DiagnosisPanel.tsx  에이전트 트레이스, 선택 부품 판정 근거
-   ├─ PartDetailModal.tsx 부품 상세보기 팝업 (판정 근거, 권장 조치, 상류/하류 연결)
+   ├─ DiagnosisPanel.tsx  사이드바: 선택 부품 상세 + 에이전트 트레이스
+   ├─ PartDetail.tsx      부품 상세 (판정 근거, 권장 조치, 상류/하류 연결, 상태별 배경 톤)
+   ├─ HoverTip.tsx        호버 툴팁
    └─ PlacementPanel.tsx  배치 도구
 ```
 

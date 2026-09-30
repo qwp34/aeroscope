@@ -14,7 +14,8 @@ interface Props {
   propagation: PropagationEvent | null;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  onDetail?: (id: string) => void;
+  hoverId: string | null;
+  onHover: (id: string | null) => void;
   zoomId: string | null;                                  // 줌인한 부품 (null = 전체 뷰)
   onZoom: (id: string | null) => void;
   dimOthers?: boolean;
@@ -23,7 +24,7 @@ interface Props {
 
 const TARGET: [number, number, number] = [0, 2.3, 2.4];   // 전력계통이 모인 구역
 
-export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelect, onDetail, zoomId, onZoom, dimOthers, onSurfaceClick }: Props) {
+export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelect, hoverId, onHover, zoomId, onZoom, dimOthers, onSurfaceClick }: Props) {
   const zoomNode = zoomId ? nodes.find(n => n.id === zoomId) ?? null : null;
   return (
     <Canvas
@@ -37,8 +38,8 @@ export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelec
       <Suspense fallback={<Html center><div className="loading">기체 모델 불러오는 중…</div></Html>}>
         <Airframe onSurfaceClick={onSurfaceClick} />
         <Wires nodes={nodes} edges={edges} propagation={propagation} />
-        <Parts nodes={nodes} stateOf={stateOf} selectedId={selectedId} dimOthers={dimOthers}
-          onSelect={onSelect} onDetail={onDetail} onZoom={id => { onSelect(id); onZoom(id); }} />
+        <Parts nodes={nodes} stateOf={stateOf} selectedId={selectedId} hoverId={hoverId} dimOthers={dimOthers}
+          onSelect={onSelect} onHover={onHover} onZoom={id => { onSelect(id); onZoom(id); }} />
       </Suspense>
       <OrbitControls makeDefault target={TARGET} enableDamping minDistance={0.6} maxDistance={40} />
       <CameraRig node={zoomNode} />

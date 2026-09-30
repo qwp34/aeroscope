@@ -1,5 +1,6 @@
-import type { MappingNode } from '../types';
+import type { MappingEdge, MappingNode } from '../types';
 import type { DiagnosisState } from '../state/useDiagnosis';
+import { PartDetail } from './PartDetail';
 
 const TOOL_LABEL: Record<string, string> = {
   load_test_data: '시험 데이터 적재',
@@ -11,44 +12,23 @@ const TOOL_LABEL: Record<string, string> = {
   generate_report: '검사성적서 작성',
 };
 
-const STATE_LABEL = { cause: '원인', affect: '영향', suspect: '측정 이상', ok: '정상', off: '미연동' } as const;
-
 interface Props {
   diag: DiagnosisState;
   nodes: MappingNode[];
+  edges: MappingEdge[];
   selectedId: string | null;
-  onDetail: (id: string) => void;
+  onSelect: (id: string | null) => void;
 }
 
-export function DiagnosisPanel({ diag, nodes, selectedId, onDetail }: Props) {
+export function DiagnosisPanel({ diag, nodes, edges, selectedId, onSelect }: Props) {
   const sel = selectedId ? nodes.find(n => n.id === selectedId) : undefined;
-  const judged = selectedId ? diag.components[selectedId] : undefined;
 
   return (
     <div className="panel-body">
-      {sel && (
-        <section className="card">
-          <div className="card-head">
-            <span className="mono">{sel.id}</span>
-            <span className={`pill pill-${judged?.state ?? 'ok'}`}>{STATE_LABEL[judged?.state ?? 'ok']}</span>
-          </div>
-          <h3>{sel.name}</h3>
-          {judged ? (
-            <>
-              <p className="muted">{judged.reason} · 원인 확률 {judged.confidence.toFixed(2)}</p>
-              {judged.evidence.length > 0 && (
-                <ul className="evidence">
-                  {judged.evidence.map(ev => (
-                    <li key={ev.sensor} className="mono">{ev.sensor} @{ev.t}s · {ev.from} → {ev.to} {ev.unit}{ev.note ? ` (${ev.note})` : ''}</li>
-                  ))}
-                </ul>
-              )}
-            </>
-          ) : <p className="muted">판정 없음 (정상)</p>}
-          {sel.sensors && <p className="muted">연결 센서: <span className="mono">{sel.sensors.join(', ')}</span></p>}
-          <button className="btn btn-detail" onClick={() => onDetail(sel.id)}>상세보기 →</button>
-        </section>
-      )}
+      {sel
+        /* key = 부품 ID → 다른 부품을 누르면 카드가 새로 떠오름(로드 애니메이션) */
+        ? <PartDetail key={sel.id} node={sel} nodes={nodes} edges={edges} diag={diag} onSelect={onSelect} />
+        : <p className="hint">3D에서 부품을 <b>클릭</b>하면 여기에 상세 정보가 떠. <b>더블클릭</b>은 줌인.</p>}
 
       <p className="section-label">에이전트 실행</p>
       {diag.steps.length === 0 && <p className="hint">위의 <b>진단 실행</b>을 누르면 도구 호출이 여기에 쌓여.</p>}
