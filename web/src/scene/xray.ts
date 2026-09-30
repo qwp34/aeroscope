@@ -41,7 +41,6 @@ export function fresnelMaterial(color: number, opacity = 0.5): THREE.ShaderMater
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
   });
 }
 
@@ -74,4 +73,30 @@ function concat(arrays: Float32Array[]): Float32Array {
   let o = 0;
   for (const a of arrays) { out.set(a, o); o += a.length; }
   return out;
+}
+
+/** 에어브러시 글로우 (부품 이상 표시)
+    - 평면 하나에 radial gradient: 가운데는 진하고 가장자리는 안개처럼 0으로 사라짐
+    - 일반 합성이라 밝은 기체 선 위에서도 색이 하얗게 날아가지 않음. 기체에 가려지지 않게 깊이 테스트 끔 */
+export function glowMaterial(color: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) }, uIntensity: { value: 1 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor; uniform float uIntensity;
+      varying vec2 vUv;
+      void main() {
+        float d = length(vUv - 0.5) * 2.0;                 // 0 = 중심, 1 = 가장자리
+        float core = exp(-d * d * 9.0);                    // 선명한 중심
+        float mist = pow(1.0 - smoothstep(0.0, 1.0, d), 2.2); // 넓게 퍼지는 안개
+        float a = clamp((core * 0.7 + mist * 0.5) * uIntensity, 0.0, 0.92);
+        vec3 c = mix(uColor, vec3(1.0), core * 0.18);      // 중심은 살짝 달아오름
+        gl_FragColor = vec4(c, a);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+  });
 }
