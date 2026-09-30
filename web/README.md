@@ -15,7 +15,7 @@ npm run dev          # http://localhost:5173
 
 ## 백엔드 연결
 
-지금은 목업(CB280 개방 시나리오)을 재생해. 백엔드가 준비되면 `web/.env.local` 파일을 만들고:
+지금은 목업 시나리오 3개(상단 기체 선택)를 재생해. 수치는 전부 DXC'11 실제 데이터. 백엔드가 준비되면 `web/.env.local` 파일을 만들고:
 
 ```
 VITE_API_URL=http://localhost:8000
@@ -30,7 +30,10 @@ VITE_API_URL=http://localhost:8000
 src/
 ├─ types/index.ts         부품·매핑·SSE 이벤트 타입 (API 계약)
 ├─ data/mapping.json      부품 25개 좌표 + 배선 (기체 교체 = 이 파일 교체)
-├─ data/mockCB280.ts      목업 이벤트 (DXC'11 Exp_1316 실제 수치)
+├─ data/scenarios.ts      시험 기체 목록 (A-015 정상 / A-016 측정 이상 / A-017 불량)
+├─ data/mockNominal.ts    목업: Exp_1127_003 (고장 없음 → 합격)
+├─ data/mockIT240.ts      목업: Exp_1127_001f (IT240 센서 오프셋 → 판정 보류)
+├─ data/mockCB280.ts      목업: Exp_1316 (CB280 개방 → 불합격)
 ├─ data/partInfo.ts       상세보기 문구 (부품 종류 설명, 점검 항목, 상태별 권장 조치)
 ├─ api/diagnose.ts        진단 실행 → 목업 또는 백엔드 SSE
 ├─ state/useDiagnosis.ts  이벤트 → 화면 상태

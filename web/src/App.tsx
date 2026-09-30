@@ -7,13 +7,14 @@ import { useDiagnosis, stateOf } from './state/useDiagnosis';
 import { DiagnosisPanel } from './ui/DiagnosisPanel';
 import { PlacementPanel } from './ui/PlacementPanel';
 import { PartDetailModal } from './ui/PartDetailModal';
+import { SCENARIOS, scenarioOf } from './data/scenarios';
 
 const mapping = mappingJson as Mapping;
 const PLACE_MODE = new URLSearchParams(location.search).has('place');
-const TEST_ID = 'A-017';
 
 export default function App() {
-  const { state: diag, run } = useDiagnosis();
+  const { state: diag, run, clear } = useDiagnosis();
+  const [testId, setTestId] = useState(SCENARIOS[SCENARIOS.length - 1].testId);
   const [nodes, setNodes] = useState<MappingNode[]>(mapping.nodes);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placeId, setPlaceId] = useState<string | null>(null);
@@ -22,6 +23,13 @@ export default function App() {
 
   const closeDetail = useCallback(() => setDetailId(null), []);
   const jumpDetail = useCallback((id: string) => { setSelectedId(id); setDetailId(id); }, []);
+
+  const changeTest = (id: string) => {                 // 기체 바꾸면 이전 판정·선택 지움
+    clear();
+    setTestId(id);
+    setSelectedId(null);
+    setDetailId(null);
+  };
 
   const getState = useCallback((id: string) => stateOf(diag, id), [diag]);
 
@@ -48,12 +56,17 @@ export default function App() {
           </div>
         </div>
         <div className="meta">
-          <span>기체 <b className="mono">{TEST_ID}</b></span>
+          <label className="test-pick" title={scenarioOf(testId).source}>
+            <span>기체</span>
+            <select className="mono" value={testId} disabled={diag.running} onChange={e => changeTest(e.target.value)}>
+              {SCENARIOS.map(s => <option key={s.testId} value={s.testId}>{s.testId}</option>)}
+            </select>
+          </label>
           {diag.verdict && <span className={`verdict verdict-${diag.verdict.result}`}>{diag.verdict.text}</span>}
           {PLACE_MODE && <span className="pill pill-todo">배치 모드</span>}
         </div>
         {!PLACE_MODE && (
-          <button className="btn btn-primary" disabled={diag.running} onClick={() => run(TEST_ID)}>
+          <button className="btn btn-primary" disabled={diag.running} onClick={() => run(testId)}>
             {diag.running ? '진단 중…' : '▶ 진단 실행'}
           </button>
         )}

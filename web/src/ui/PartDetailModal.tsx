@@ -136,6 +136,7 @@ export function PartDetailModal({ id, nodes, edges, diag, onClose, onJump }: Pro
                 {hosts.length > 0 && (
                   <div><span className="link-label">장착 부품</span>{hosts.map(h => partLink(h.id))}</div>
                 )}
+                {!(node.kind === 'sensor' && !upstream.length && !downstream.length) && (<>
                 <div>
                   <span className="link-label">상류 (전원 쪽)</span>
                   {upstream.length ? upstream.map(e => partLink(e.from, e.verified)) : <span className="muted small">—</span>}
@@ -144,6 +145,7 @@ export function PartDetailModal({ id, nodes, edges, diag, onClose, onJump }: Pro
                   <span className="link-label">하류 (부하 쪽)</span>
                   {downstream.length ? downstream.map(e => partLink(e.to, e.verified)) : <span className="muted small">—</span>}
                 </div>
+                </>)}
                 {node.sensors && node.sensors.length > 0 && (
                   <div>
                     <span className="link-label">연결 센서</span>

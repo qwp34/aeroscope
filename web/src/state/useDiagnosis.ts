@@ -12,10 +12,11 @@ export interface DiagnosisState {
 
 const initial: DiagnosisState = { running: false, steps: [], components: {}, propagation: null, verdict: null };
 
-type Action = { type: 'reset' } | { type: 'event'; e: DiagnosisEvent };
+type Action = { type: 'reset' } | { type: 'clear' } | { type: 'event'; e: DiagnosisEvent };
 
 function reducer(s: DiagnosisState, a: Action): DiagnosisState {
   if (a.type === 'reset') return { ...initial, running: true };
+  if (a.type === 'clear') return initial;
   const e = a.e;
   switch (e.type) {
     case 'agent.step': {
@@ -50,5 +51,12 @@ export function useDiagnosis() {
     cancel.current = startDiagnosis(testId, e => dispatch({ type: 'event', e }));
   }, []);
 
-  return { state, run };
+  /** 기체를 바꿀 때: 진행 중인 진단 취소 + 화면 초기화 */
+  const clear = useCallback(() => {
+    cancel.current?.();
+    cancel.current = null;
+    dispatch({ type: 'clear' });
+  }, []);
+
+  return { state, run, clear };
 }

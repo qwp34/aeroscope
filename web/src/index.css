@@ -167,3 +167,11 @@ button { font: inherit; color: inherit; }
   .modal-grid { grid-template-columns: minmax(0, 1fr); }
   .modal-side { border-right: 0; border-bottom: 1px solid var(--line); }
 }
+
+/* ── 기체(시나리오) 선택 ── */
+.test-pick { display: inline-flex; align-items: center; gap: 8px; }
+.test-pick select { appearance: none; padding: 5px 26px 5px 10px; border-radius: 6px; border: 1px solid var(--line); color: var(--ink); font-weight: 600; font-size: 13px; cursor: pointer;
+  background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239baecb' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center; }
+.test-pick select:hover:not(:disabled) { border-color: var(--holo-deep); }
+.test-pick select:disabled { opacity: .5; cursor: default; }
+.test-pick option { background: var(--surface); color: var(--ink); }

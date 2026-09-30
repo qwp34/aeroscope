@@ -1,5 +1,5 @@
 import type { DiagnosisEvent } from '../types';
-import { MOCK_CB280 } from '../data/mockCB280';
+import { scenarioOf } from '../data/scenarios';
 
 /* 진단 실행 → 이벤트 스트림.
    - .env.local 에 VITE_API_URL 이 있으면 실제 백엔드(SSE over fetch)
@@ -8,13 +8,13 @@ import { MOCK_CB280 } from '../data/mockCB280';
 const API_URL = import.meta.env.VITE_API_URL as string | undefined;
 
 export function startDiagnosis(testId: string, onEvent: (e: DiagnosisEvent) => void): () => void {
-  return API_URL ? streamFromServer(testId, onEvent) : replayMock(onEvent);
+  return API_URL ? streamFromServer(testId, onEvent) : replayMock(testId, onEvent);
 }
 
-function replayMock(onEvent: (e: DiagnosisEvent) => void): () => void {
+function replayMock(testId: string, onEvent: (e: DiagnosisEvent) => void): () => void {
   const timers: number[] = [];
   let t = 0;
-  for (const { delay, event } of MOCK_CB280) {
+  for (const { delay, event } of scenarioOf(testId).events) {
     t += delay;
     timers.push(window.setTimeout(() => onEvent(event), t));
   }
