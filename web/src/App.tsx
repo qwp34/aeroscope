@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import mappingJson from './data/mapping.json';
-import type { Mapping, MappingNode } from './types';
+import type { Mapping, MappingNode, ViewState } from './types';
 import { Viewer } from './scene/Viewer';
 import { planScan } from './scene/ScanSweep';
 import { useDiagnosis, stateOf } from './state/useDiagnosis';
@@ -46,11 +46,16 @@ export default function App() {
     setScan(s => ({ ...s, active: false }));
   };
 
-  /* 3D에 보여줄 상태: 스캔이 아직 안 지나간 부품은 판정이 나 있어도 '정상'으로 두고, 스캔이 닿는 순간 불이 켜짐 */
-  const getState = useCallback((id: string) => {
-    if (scan.active && !scan.reached.has(id)) return 'ok';
+  /* 화면에 보여줄 상태
+     - 진단 전: 전부 '미점검'(회색)
+     - 스캔 중: 빛이 아직 안 지나간 부품은 '미점검', 지나간 부품부터 판정 색(정상 초록 / 이상 🔴🟡🔵)
+     - 스캔 후: 판정 그대로 (판정이 없는 부품은 정상) */
+  const started = diag.running || diag.steps.length > 0;
+  const getState = useCallback((id: string): ViewState => {
+    if (!started) return 'pending';
+    if (scan.active && !scan.reached.has(id)) return 'pending';
     return stateOf(diag, id);
-  }, [diag, scan]);
+  }, [diag, scan, started]);
   const shownPropagation = diag.propagation && scan.active && !scan.reached.has(diag.propagation.cause)
     ? null : diag.propagation;
 
@@ -119,6 +124,7 @@ export default function App() {
           <Minimap nodes={nodes} stateOf={getState} selectedId={PLACE_MODE ? placeId : selectedId}
             onSelect={id => (PLACE_MODE ? setPlaceId(id) : setSelectedId(id))} />
           <div className="legend">
+            <span><i style={{ background: 'var(--pending)' }} />미점검</span>
             <span><i style={{ background: 'var(--cause)' }} />원인</span>
             <span><i style={{ background: 'var(--affect)' }} />영향</span>
             <span><i style={{ background: 'var(--suspect)' }} />측정 이상</span>
@@ -131,7 +137,7 @@ export default function App() {
         <aside className="panel">
           {PLACE_MODE
             ? <PlacementPanel mapping={mapping} nodes={nodes} activeId={placeId} setActiveId={setPlaceId} depth={depth} setDepth={setDepth} />
-            : <DiagnosisPanel diag={diag} nodes={nodes} edges={mapping.edges} selectedId={selectedId} onSelect={setSelectedId} />}
+            : <DiagnosisPanel diag={diag} nodes={nodes} edges={mapping.edges} selectedId={selectedId} viewState={getState} onSelect={setSelectedId} />}
         </aside>
       </main>
 

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
-import type { ComponentState, MappingNode } from '../types';
+import type { MappingNode, ViewState } from '../types';
 import { STATE_LABEL } from '../data/partInfo';
 
 /* 마우스를 올린 부품 이름을 커서 옆에 띄우는 툴팁
    - 위치는 React 상태 대신 DOM 스타일을 직접 바꿔서 마우스 따라 움직여도 리렌더 없음 */
-export function HoverTip({ node, state }: { node: MappingNode | null; state: ComponentState }) {
+export function HoverTip({ node, state }: { node: MappingNode | null; state: ViewState }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

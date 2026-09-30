@@ -1,5 +1,5 @@
-import type { MappingEdge, MappingNode } from '../types';
-import { stateOf, type DiagnosisState } from '../state/useDiagnosis';
+import type { MappingEdge, MappingNode, ViewState } from '../types';
+import type { DiagnosisState } from '../state/useDiagnosis';
 import { ACTION, KIND_INFO, sensorMeasure, STATE_LABEL } from '../data/partInfo';
 import { PartPreview } from '../scene/PartPreview';
 
@@ -12,14 +12,15 @@ interface Props {
   nodes: MappingNode[];
   edges: MappingEdge[];
   diag: DiagnosisState;
+  viewState: (id: string) => ViewState;               // 화면 상태 (미점검 포함, 3D와 같은 값)
   onSelect: (id: string | null) => void;
 }
 
-export function PartDetail({ node, nodes, edges, diag, onSelect }: Props) {
+export function PartDetail({ node, nodes, edges, diag, viewState, onSelect }: Props) {
   const id = node.id;
   const byId = (x: string) => nodes.find(n => n.id === x);
-  const state = stateOf(diag, id);
-  const judged = diag.components[id];
+  const state = viewState(id);
+  const judged = state === 'pending' ? undefined : diag.components[id];   // 스캔이 닿기 전엔 판정도 숨김
   const info = KIND_INFO[node.kind];
   const action = ACTION[state];
 
@@ -32,7 +33,7 @@ export function PartDetail({ node, nodes, edges, diag, onSelect }: Props) {
 
   const partLink = (pid: string, verified?: boolean, extra?: string) => (
     <button key={pid} className="link-part" onClick={() => onSelect(pid)}>
-      <i className={`dot dot-${stateOf(diag, pid)}`} />
+      <i className={`dot dot-${viewState(pid)}`} />
       <span className="mono">{pid}</span>
       <span className="muted">{byId(pid)?.name}{extra ? ` · ${extra}` : ''}</span>
       {verified === false && <span className="pill pill-todo" title="ADAPT 계통도로 아직 확인 안 된 배선">미확인</span>}
@@ -89,7 +90,9 @@ export function PartDetail({ node, nodes, edges, diag, onSelect }: Props) {
             )}
           </>
         ) : (
-          <p className="muted small">{diag.steps.length ? '이상이 발견되지 않았습니다 (정상).' : '아직 진단 전입니다. 진단 실행을 누르면 판정 결과가 표시됩니다.'}</p>
+          <p className="muted small">{state === 'pending'
+            ? (diag.steps.length ? '점검 중입니다. 스캔이 이 부품에 닿으면 결과가 표시됩니다.' : '아직 진단 전입니다. 진단 실행을 누르면 판정 결과가 표시됩니다.')
+            : '이상이 발견되지 않았습니다 (정상).'}</p>
         )}
         {inPath && prop && (
           <p className="path mono">

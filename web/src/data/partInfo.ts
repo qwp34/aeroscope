@@ -1,10 +1,10 @@
-import type { ComponentState, PartKind } from '../types';
+import type { PartKind, ViewState } from '../types';
 
 /* 상세보기 팝업에 쓰는 부품 설명 (화면 문구)
    형상은 대표 형상이야. 실제 KF-21 부품·배치 아님 → 팝업에도 표시함 */
 
-export const STATE_LABEL: Record<ComponentState, string> = {
-  cause: '원인', affect: '영향', suspect: '측정 이상', ok: '정상', off: '미연동',
+export const STATE_LABEL: Record<ViewState, string> = {
+  pending: '미점검', cause: '원인', affect: '영향', suspect: '측정 이상', ok: '정상', off: '미연동',
 };
 
 export const KIND_INFO: Record<PartKind, { label: string; role: string; checks: string[] }> = {
@@ -56,7 +56,8 @@ export function sensorMeasure(id: string): { what: string; unit: string } {
 }
 
 /** 판정 상태별 권장 조치 */
-export const ACTION: Record<ComponentState, { title: string; text: string }> = {
+export const ACTION: Record<ViewState, { title: string; text: string }> = {
+  pending: { title: '미점검', text: '아직 점검 전입니다. 진단을 실행하면 점검 결과가 표시됩니다.' },
   cause: {
     title: '부적합 · 조치 필요',
     text: '아래 점검 항목을 확인하고 재장착 또는 교체한 뒤 통합시험을 다시 수행하십시오.',

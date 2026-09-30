@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { ComponentState, MappingNode } from '../types';
+import type { MappingNode, ViewState } from '../types';
 import { minimap } from '../scene/minimapStore';
 
 /* 미니맵 (LoL 미니맵처럼)
@@ -22,13 +22,14 @@ const ICON = {
   home: svg('M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5'),
 };
 
-const STATE_HEX: Record<ComponentState, string> = {
+const STATE_HEX: Record<ViewState, string> = {
+  pending: '#7c7c7c',
   cause: '#ff5c5c', affect: '#ffc53d', suspect: '#4f7dff', ok: '#3dd68c', off: '#5e7095',
 };
 
 interface Props {
   nodes: MappingNode[];
-  stateOf: (id: string) => ComponentState;
+  stateOf: (id: string) => ViewState;
   selectedId: string | null;
   onSelect: (id: string) => void;
 }

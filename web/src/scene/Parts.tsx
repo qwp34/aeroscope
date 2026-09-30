@@ -2,12 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
-import type { ComponentState, MappingNode } from '../types';
+import type { MappingNode, ViewState } from '../types';
 import { partGeometries, SCALE } from './partShapes';
 import { edgeLines, fresnelMaterial, glowMaterial, lineMaterial, STATE_COLOR } from './xray';
 import { useLineResolution } from './Airframe';
 
-const LIT: ComponentState[] = ['cause', 'affect', 'suspect'];
+const LIT: ViewState[] = ['cause', 'affect', 'suspect'];
 const noRaycast = () => null;                           // 글로우는 클릭을 가로채지 않음
 const GHOST = 0.45;                                     // 비활성 부품 투명도 배율 (45%: 뒤로 물러나되 형체는 보이게)
 const FADE = 7;                                         // 투명도 전환 속도 (클수록 빠름)
@@ -20,7 +20,7 @@ const phaseOf = (id: string) => [...id].reduce((h, ch) => (h * 31 + ch.charCodeA
 
 interface PartProps {
   node: MappingNode;
-  state: ComponentState;
+  state: ViewState;
   selected: boolean;
   ghost: boolean;                                        // true = 검수 대상 아님 → 뒤로 물러남
   hovered: boolean;
@@ -83,9 +83,10 @@ function Part({ node, state, selected, ghost, hovered, hit, onSelect, onZoom, on
     pop.current = Math.max(0, pop.current - dt * 1.6);
     const h = Math.max(hover.current, flash.current);      // 호버와 스캔 번쩍임은 같은 하이라이트를 씀
 
-    built.fill.uniforms.uOpacity.value = Math.min(1, FILL * Math.max(fade.current, flash.current) * (1 + 0.3 * h));
+    const dim = state === 'pending' ? 0.55 : 1;              // 미점검은 한 톤 죽여서 '아직 안 봄' 느낌
+    built.fill.uniforms.uOpacity.value = Math.min(1, FILL * dim * Math.max(fade.current, flash.current) * (1 + 0.3 * h));
     built.fill.uniforms.uColor.value.copy(base).lerp(WHITE, 0.22 * h + 0.35 * flash.current);
-    built.line.opacity = Math.min(1, (state === 'off' ? 0.4 : 0.95) * Math.max(fade.current, flash.current) + 0.3 * h);
+    built.line.opacity = Math.min(1, (state === 'off' ? 0.4 : state === 'pending' ? 0.6 : 0.95) * Math.max(fade.current, flash.current) + 0.3 * h);
     built.line.color.copy(base).lerp(WHITE, Math.max(0.45 * h, 0.85 * flash.current));
     built.line.linewidth = 1.4 + 1.6 * h;
 
@@ -124,7 +125,7 @@ function Part({ node, state, selected, ghost, hovered, hit, onSelect, onZoom, on
 
 interface Props {
   nodes: MappingNode[];
-  stateOf: (id: string) => ComponentState;
+  stateOf: (id: string) => ViewState;
   selectedId: string | null;
   hoverId: string | null;
   scanned?: Set<string> | null;                           // 점검 스캔이 이미 지나간 부품

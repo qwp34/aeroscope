@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, Html } from '@react-three/drei';
-import type { ComponentState, MappingEdge, MappingNode, PropagationEvent } from '../types';
+import type { MappingEdge, MappingNode, PropagationEvent, ViewState } from '../types';
 import { Airframe } from './Airframe';
 import { Parts } from './Parts';
 import { Wires } from './Wires';
@@ -12,7 +12,7 @@ import { ScanSweep, type ScanPlan } from './ScanSweep';
 interface Props {
   nodes: MappingNode[];
   edges: MappingEdge[];
-  stateOf: (id: string) => ComponentState;
+  stateOf: (id: string) => ViewState;
   propagation: PropagationEvent | null;
   selectedId: string | null;
   onSelect: (id: string | null) => void;

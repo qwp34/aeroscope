@@ -12,6 +12,10 @@ export type ComponentState =
   | 'ok'       // 🟢 정상
   | 'off';     // ⚫ 미연동 계통
 
+/** 화면에 보여주는 상태 = 판정 상태 + '미점검'
+    'pending' 은 백엔드가 보내는 값이 아니라 화면 전용 (진단 전, 또는 스캔이 아직 안 지나간 부품) */
+export type ViewState = ComponentState | 'pending';
+
 /** 부품 종류 = 3D 형상 */
 export type PartKind =
   | 'battery' | 'breaker' | 'relay' | 'inverter' | 'fan' | 'load' | 'sensor';

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
-import type { ComponentState, PartKind } from '../types';
+import type { PartKind, ViewState } from '../types';
 import { partGeometries } from './partShapes';
 import { edgeLines, fresnelMaterial, lineMaterial, STATE_COLOR } from './xray';
 import { useLineResolution } from './Airframe';
 
 /* 상세보기 팝업 안의 작은 회전 미리보기 (부품 하나만, 원래 크기로 확대) */
 
-function Spin({ kind, state }: { kind: PartKind; state: ComponentState }) {
+function Spin({ kind, state }: { kind: PartKind; state: ViewState }) {
   const ref = useRef<THREE.Group>(null);
 
   const built = useMemo(() => {
@@ -39,7 +39,7 @@ function Spin({ kind, state }: { kind: PartKind; state: ComponentState }) {
   );
 }
 
-export function PartPreview({ kind, state }: { kind: PartKind; state: ComponentState }) {
+export function PartPreview({ kind, state }: { kind: PartKind; state: ViewState }) {
   return (
     <Canvas camera={{ position: [0, 0.35, 2.6], fov: 35 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
       <Spin kind={kind} state={state} />

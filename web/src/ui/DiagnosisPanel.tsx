@@ -1,4 +1,4 @@
-import type { MappingEdge, MappingNode } from '../types';
+import type { MappingEdge, MappingNode, ViewState } from '../types';
 import type { DiagnosisState } from '../state/useDiagnosis';
 import { PartDetail } from './PartDetail';
 
@@ -17,17 +17,18 @@ interface Props {
   nodes: MappingNode[];
   edges: MappingEdge[];
   selectedId: string | null;
+  viewState: (id: string) => ViewState;
   onSelect: (id: string | null) => void;
 }
 
-export function DiagnosisPanel({ diag, nodes, edges, selectedId, onSelect }: Props) {
+export function DiagnosisPanel({ diag, nodes, edges, selectedId, viewState, onSelect }: Props) {
   const sel = selectedId ? nodes.find(n => n.id === selectedId) : undefined;
 
   return (
     <div className="panel-body">
       {sel
         /* key = 부품 ID → 다른 부품을 누르면 카드가 새로 떠오름(로드 애니메이션) */
-        ? <PartDetail key={sel.id} node={sel} nodes={nodes} edges={edges} diag={diag} onSelect={onSelect} />
+        ? <PartDetail key={sel.id} node={sel} nodes={nodes} edges={edges} diag={diag} viewState={viewState} onSelect={onSelect} />
         : <p className="hint">3D 화면에서 부품을 <b>클릭</b>하면 상세 정보가 표시됩니다. <b>더블클릭</b>하면 확대됩니다.</p>}
 
       <p className="section-label">에이전트 실행</p>

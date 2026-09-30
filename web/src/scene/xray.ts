@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
-import type { ComponentState } from '../types';
+import type { ViewState } from '../types';
 
 /* X-ray 렌더 공용 도구
    - 외피: Fresnel 발광 + 굵은 꺾임선
@@ -15,7 +15,8 @@ export const HOLO_HI = 0xbdf3ff;
 export const DRAFT = 0xd4d9dc;
 export const DRAFT_DIM = 0x8e979c;
 
-export const STATE_COLOR: Record<ComponentState, number> = {
+export const STATE_COLOR: Record<ViewState, number> = {
+  pending: 0x7c7c7c,                                   // 미점검: 무채색 회색
   cause: 0xff5c5c,
   affect: 0xffc53d,
   suspect: 0x4f7dff,

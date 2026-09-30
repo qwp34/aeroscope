@@ -8,7 +8,7 @@
   --ink: #ececec; --ink-2: #b0b0b0; --ink-3: #7c7c7c;
   --grid-minor: rgba(255, 255, 255, .035); --grid-major: rgba(255, 255, 255, .07);
   --holo: #8cc8d9; --holo-deep: #3d6b78;          /* 강조색: 네온 시안 대신 채도 낮춘 청회색 */
-  --cause: #ff5c5c; --affect: #ffc53d; --suspect: #4f7dff; --ok: #3dd68c; --off: #5e7095;
+  --pending: #7c7c7c; --cause: #ff5c5c; --affect: #ffc53d; --suspect: #4f7dff; --ok: #3dd68c; --off: #5e7095;
   --sans: 'IBM Plex Sans KR', -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', Menlo, Consolas, monospace;
 }
@@ -76,7 +76,7 @@ button { font: inherit; color: inherit; }
 
 .pill { font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 20px; border: 1px solid currentColor; }
 .pill-cause { color: var(--cause); } .pill-affect { color: var(--affect); } .pill-suspect { color: var(--suspect); }
-.pill-ok, .pill-done { color: var(--ok); } .pill-off { color: var(--off); } .pill-todo { color: var(--affect); }
+.pill-ok, .pill-done { color: var(--ok); } .pill-off { color: var(--off); } .pill-pending { color: #a8a8a8; } .pill-todo { color: var(--affect); }
 
 .trace { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .step { border-left: 2px solid var(--line); padding: 2px 0 2px 10px; font-size: 12.5px; }
@@ -102,13 +102,13 @@ button { font: inherit; color: inherit; }
 .hover-tip .mono { font-weight: 500; }
 .hover-name { color: var(--ink-2); }
 .hover-state { font-size: 10.5px; padding: 0 6px; border-radius: 4px; border: 1px solid currentColor; }
-.st-cause { color: var(--cause); } .st-affect { color: var(--affect); } .st-suspect { color: var(--suspect); } .st-ok { color: var(--ok); } .st-off { color: var(--off); }
+.st-pending { color: #a8a8a8; } .st-cause { color: var(--cause); } .st-affect { color: var(--affect); } .st-suspect { color: var(--suspect); } .st-ok { color: var(--ok); } .st-off { color: var(--off); }
 
 /* ── 선택 마커 (부품 위 핀) ── */
 .sel-marker { width: 18px; height: 22px; display: grid; justify-items: center; animation: bob 1.6s ease-in-out infinite; filter: drop-shadow(0 0 6px currentColor); }
 .sel-marker i { width: 12px; height: 12px; border: 2px solid currentColor; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #1b1b1b; }
 .sel-marker::after { content: ''; width: 4px; height: 4px; margin-top: -1px; border-radius: 50%; background: currentColor; }
-.sel-marker.st-ok, .sel-marker.st-off { color: var(--holo); }
+.sel-marker.st-ok, .sel-marker.st-off, .sel-marker.st-pending { color: var(--holo); }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 
 /* ── 사이드바 부품 상세 ── */
@@ -124,6 +124,7 @@ button { font: inherit; color: inherit; }
 .tint-suspect { --st: var(--suspect); --surface: #2f3645; --surface-2: #394052; --line: #4b5468; --ink-2: #cbd0dc; --ink-3: #9ca4b8; --pv-0: #3a4357; --pv-1: #242936; }
 .tint-ok      { --st: var(--ok);      --surface: #2f453a; --surface-2: #395246; --line: #4b685a; --ink-2: #cbdcd3; --ink-3: #9cb8aa; --pv-0: #3a5748; --pv-1: #24362d; }
 .tint-off     { --st: var(--off);     --surface: #35383f; --surface-2: #40444b; --line: #535760; --ink-2: #d0d2d7; --ink-3: #a4a8b0; --pv-0: #42464f; --pv-1: #292c31; }
+.tint-pending { --st: #a8a8a8;         --surface: #262626; --surface-2: #2f2f2f; --line: #3d3d3d; --ink-2: #c4c4c4; --ink-3: #8c8c8c; --pv-0: #333333; --pv-1: #1f1f1f; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 
@@ -170,7 +171,7 @@ button { font: inherit; color: inherit; }
 .link-part .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .dot-cause { background: var(--cause); } .dot-affect { background: var(--affect); } .dot-suspect { background: var(--suspect); }
-.dot-ok { background: var(--ok); } .dot-off { background: var(--off); }
+.dot-ok { background: var(--ok); } .dot-off { background: var(--off); } .dot-pending { background: var(--pending); }
 
 @media (max-width: 900px) {
   .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: 60vh auto; }
