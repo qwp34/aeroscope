@@ -6,6 +6,8 @@ import { Airframe } from './Airframe';
 import { Parts } from './Parts';
 import { Wires } from './Wires';
 import { CameraRig } from './CameraRig';
+import { ScanSweep } from './ScanSweep';
+import type * as THREE from 'three';
 
 interface Props {
   nodes: MappingNode[];
@@ -19,12 +21,13 @@ interface Props {
   zoomId: string | null;                                  // 줌인한 부품 (null = 전체 뷰)
   onZoom: (id: string | null) => void;
   dimOthers?: boolean;
+  scan?: { key: number; points: THREE.Vector3[]; hitId: string | null; onReach: (i: number) => void; onDone: () => void } | null;
   onSurfaceClick?: (e: ThreeEvent<MouseEvent>) => void;
 }
 
 const TARGET: [number, number, number] = [0, 2.3, 2.4];   // 전력계통이 모인 구역
 
-export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelect, hoverId, onHover, zoomId, onZoom, dimOthers, onSurfaceClick }: Props) {
+export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelect, hoverId, onHover, zoomId, onZoom, dimOthers, scan, onSurfaceClick }: Props) {
   const zoomNode = zoomId ? nodes.find(n => n.id === zoomId) ?? null : null;
   return (
     <Canvas
@@ -38,7 +41,8 @@ export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelec
       <Suspense fallback={<Html center><div className="loading">기체 모델 불러오는 중…</div></Html>}>
         <Airframe onSurfaceClick={onSurfaceClick} />
         <Wires nodes={nodes} edges={edges} propagation={propagation} />
-        <Parts nodes={nodes} stateOf={stateOf} selectedId={selectedId} hoverId={hoverId} dimOthers={dimOthers}
+        {scan && <ScanSweep key={scan.key} points={scan.points} onReach={scan.onReach} onDone={scan.onDone} />}
+        <Parts nodes={nodes} stateOf={stateOf} selectedId={selectedId} hoverId={hoverId} hitId={scan?.hitId ?? null} dimOthers={dimOthers}
           onSelect={onSelect} onHover={onHover} onZoom={id => { onSelect(id); onZoom(id); }} />
       </Suspense>
       <OrbitControls makeDefault target={TARGET} enableDamping minDistance={0.6} maxDistance={40} />

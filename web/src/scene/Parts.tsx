@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
@@ -24,12 +24,15 @@ interface PartProps {
   selected: boolean;
   ghost: boolean;                                        // true = 검수 대상 아님 → 뒤로 물러남
   hovered: boolean;
+  hit: boolean;                                          // 점검 스캔이 방금 이 부품에 닿음
   onSelect: (id: string) => void;
   onZoom?: (id: string) => void;
   onHover?: (id: string | null) => void;
 }
 
-function Part({ node, state, selected, ghost, hovered, onSelect, onZoom, onHover }: PartProps) {
+function Part({ node, state, selected, ghost, hovered, hit, onSelect, onZoom, onHover }: PartProps) {
+  const flash = useRef(0);                               // 스캔이 지나갈 때 하얗게 번쩍 (1 → 0)
+  const pop = useRef(0);                                 // 불이 켜지는 순간 글로우가 확 퍼짐 (1 → 0)
   const fade = useRef(1);                                // 현재 투명도 배율 (목표값으로 부드럽게 따라감)
   const hover = useRef(0);                               // 0~1 호버 하이라이트 정도
   const base = useMemo(() => new THREE.Color(), []);
@@ -50,7 +53,7 @@ function Part({ node, state, selected, ghost, hovered, onSelect, onZoom, onHover
 
   useLineResolution(useMemo(() => [built.line], [built.line]));
 
-  useEffect(() => {                                     // 상태 → 색
+  useLayoutEffect(() => {                               // 상태 → 색 (다음 프레임 그리기 전에 바꿔서 옛 색이 번쩍이지 않게)
     const c = STATE_COLOR[state];
     base.setHex(c);
     built.fill.uniforms.uColor.value.setHex(c);
@@ -63,6 +66,9 @@ function Part({ node, state, selected, ghost, hovered, onSelect, onZoom, onHover
   const lit = LIT.includes(state);
   const r = SCALE[node.kind] * 0.9;
 
+  useEffect(() => { if (hit) flash.current = 1; }, [hit]);
+  useEffect(() => { if (lit) pop.current = 1; }, [lit]);
+
   useFrame(({ clock, camera }, dt) => {
     // 고스팅: 목표 투명도로 지수 감쇠 (ease-out 느낌, 프레임 속도와 무관). 호버하면 흐린 부품도 잠깐 선명하게
     const goal = ghost && !hovered ? GHOST : 1;
@@ -73,12 +79,14 @@ function Part({ node, state, selected, ghost, hovered, onSelect, onZoom, onHover
     const hg = hovered ? 1 : 0;
     if (Math.abs(hover.current - hg) > 0.002) hover.current += (hg - hover.current) * (1 - Math.exp(-dt * HOVER_IN));
     else hover.current = hg;
-    const h = hover.current;
+    flash.current = Math.max(0, flash.current - dt * 2.4);
+    pop.current = Math.max(0, pop.current - dt * 1.6);
+    const h = Math.max(hover.current, flash.current);      // 호버와 스캔 번쩍임은 같은 하이라이트를 씀
 
-    built.fill.uniforms.uOpacity.value = Math.min(1, FILL * fade.current * (1 + 0.3 * h));
-    built.fill.uniforms.uColor.value.copy(base).lerp(WHITE, 0.22 * h);
-    built.line.opacity = Math.min(1, (state === 'off' ? 0.4 : 0.95) * fade.current + 0.3 * h);
-    built.line.color.copy(base).lerp(WHITE, 0.45 * h);
+    built.fill.uniforms.uOpacity.value = Math.min(1, FILL * Math.max(fade.current, flash.current) * (1 + 0.3 * h));
+    built.fill.uniforms.uColor.value.copy(base).lerp(WHITE, 0.22 * h + 0.35 * flash.current);
+    built.line.opacity = Math.min(1, (state === 'off' ? 0.4 : 0.95) * Math.max(fade.current, flash.current) + 0.3 * h);
+    built.line.color.copy(base).lerp(WHITE, Math.max(0.45 * h, 0.85 * flash.current));
     built.line.linewidth = 1.4 + 1.6 * h;
 
     // 원인·영향·측정이상 = 호흡하는 글로우
@@ -87,8 +95,9 @@ function Part({ node, state, selected, ghost, hovered, onSelect, onZoom, onHover
     const t = clock.elapsedTime * 1.9 + phase;
     // 사인 하나보다 느슨하게: 들숨은 천천히, 날숨은 부드럽게 + 작은 떨림 하나 더
     const breath = Math.pow(0.5 - 0.5 * Math.cos(t), 1.6) * 0.85 + (0.5 + 0.5 * Math.sin(t * 2.3)) * 0.15;
-    glow.current.scale.setScalar(0.82 + breath * 0.32);
-    glowMat.uniforms.uIntensity.value = (state === 'cause' ? 0.6 : 0.45) + breath * 0.45;
+    const pp = pop.current * pop.current;                  // 켜지는 순간: 크게 확 퍼졌다가 호흡으로 가라앉음
+    glow.current.scale.setScalar(0.82 + breath * 0.32 + pp * 0.9);
+    glowMat.uniforms.uIntensity.value = (state === 'cause' ? 0.6 : 0.45) + breath * 0.45 + pp * 0.6;
   });
 
   return (
@@ -118,13 +127,14 @@ interface Props {
   stateOf: (id: string) => ComponentState;
   selectedId: string | null;
   hoverId: string | null;
+  hitId?: string | null;
   dimOthers?: boolean;                                    // 배치 모드에선 끔
   onSelect: (id: string) => void;
   onZoom?: (id: string) => void;
   onHover?: (id: string | null) => void;
 }
 
-export function Parts({ nodes, stateOf, selectedId, hoverId, dimOthers = true, onSelect, onZoom, onHover }: Props) {
+export function Parts({ nodes, stateOf, selectedId, hoverId, hitId = null, dimOthers = true, onSelect, onZoom, onHover }: Props) {
   // 검수 대상 = 판정이 난 부품(원인·영향·측정이상) + 선택한 부품. 대상이 하나도 없으면 디밍 안 함
   const focus = new Set(nodes.filter(n => LIT.includes(stateOf(n.id))).map(n => n.id));
   if (selectedId) focus.add(selectedId);
@@ -134,7 +144,7 @@ export function Parts({ nodes, stateOf, selectedId, hoverId, dimOthers = true, o
     <>
       {nodes.map(n => (
         <Part key={n.id} node={n} state={stateOf(n.id)} selected={n.id === selectedId}
-          ghost={dimming && !focus.has(n.id)} hovered={n.id === hoverId}
+          ghost={dimming && !focus.has(n.id)} hovered={n.id === hoverId} hit={n.id === hitId}
           onSelect={onSelect} onZoom={onZoom} onHover={onHover} />
       ))}
     </>
