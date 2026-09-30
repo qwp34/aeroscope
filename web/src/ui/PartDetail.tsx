@@ -1,6 +1,6 @@
 import type { MappingEdge, MappingNode, ViewState } from '../types';
 import type { DiagnosisState } from '../state/useDiagnosis';
-import { ACTION, KIND_INFO, sensorMeasure, STATE_LABEL } from '../data/partInfo';
+import { ACTION, KIND_INFO, sensorMeasure, STATE_ICON, STATE_LABEL } from '../data/partInfo';
 import { PartPreview } from '../scene/PartPreview';
 
 /* 사이드바 부품 상세 (부품 클릭 즉시 로드)
@@ -47,7 +47,7 @@ export function PartDetail({ node, nodes, edges, diag, viewState, onSelect }: Pr
           <div className="detail-kicker mono">{id} · {info.label}</div>
           <h2>{node.name}</h2>
         </div>
-        <span className={`pill pill-${state}`}>{STATE_LABEL[state]}</span>
+        <span className={`pill pill-${state}`}>{STATE_ICON[state]} {STATE_LABEL[state]}</span>
         <button className="icon-btn" onClick={() => onSelect(null)} aria-label="선택 해제" title="선택 해제 (Esc)">✕</button>
       </header>
 

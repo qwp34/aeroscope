@@ -7,6 +7,14 @@ export const STATE_LABEL: Record<ViewState, string> = {
   pending: '미점검', cause: '원인', affect: '영향', suspect: '측정 이상', ok: '정상', off: '미연동',
 };
 
+/** 상태 기호: 색을 구분하기 어려운 환경에서도 알아볼 수 있게 색과 함께 씀 */
+export const STATE_ICON: Record<ViewState, string> = {
+  pending: '…', cause: '✕', affect: '!', suspect: '?', ok: '✓', off: '–',
+};
+
+/** 범례 순서 */
+export const LEGEND: ViewState[] = ['pending', 'cause', 'affect', 'suspect', 'ok', 'off'];
+
 export const KIND_INFO: Record<PartKind, { label: string; role: string; checks: string[] }> = {
   battery: {
     label: '배터리',

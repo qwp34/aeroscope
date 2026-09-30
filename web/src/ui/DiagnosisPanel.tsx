@@ -1,6 +1,7 @@
 import type { MappingEdge, MappingNode, ViewState } from '../types';
 import type { DiagnosisState } from '../state/useDiagnosis';
 import { PartDetail } from './PartDetail';
+import { highlight } from './highlight';
 
 const TOOL_LABEL: Record<string, string> = {
   load_test_data: '시험 데이터 적재',
@@ -37,11 +38,11 @@ export function DiagnosisPanel({ diag, nodes, edges, selectedId, viewState, onSe
         {diag.steps.map(s => (
           <li key={s.seq} className={`step step-${s.status}`}>
             <div className="step-head">
-              <span className="mono">{s.tool}()</span>
-              {s.elapsed_ms != null && <span className="muted mono">{(s.elapsed_ms / 1000).toFixed(2)}s</span>}
+              <span className="mono step-tool">{s.tool}()</span>
+              {s.elapsed_ms != null && <span className="mono step-time">{(s.elapsed_ms / 1000).toFixed(2)}s</span>}
             </div>
-            <div className="muted">{TOOL_LABEL[s.tool]}</div>
-            {s.summary && <div className="step-out">{s.summary}</div>}
+            <div className="step-label">{TOOL_LABEL[s.tool]}</div>
+            {s.summary && <div className="step-out">{highlight(s.summary, id => diag.components[id]?.state)}</div>}
           </li>
         ))}
       </ol>

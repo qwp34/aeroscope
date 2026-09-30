@@ -9,6 +9,8 @@ import { DiagnosisPanel } from './ui/DiagnosisPanel';
 import { PlacementPanel } from './ui/PlacementPanel';
 import { HoverTip } from './ui/HoverTip';
 import { Minimap } from './ui/Minimap';
+import { LEGEND, STATE_ICON, STATE_LABEL } from './data/partInfo';
+import { minimap } from './scene/minimapStore';
 import { AIRCRAFT_TYPE, SCENARIOS, scenarioOf } from './data/scenarios';
 
 const mapping = mappingJson as Mapping;
@@ -31,6 +33,14 @@ export default function App() {
   const onScanDone = useCallback(() => setScan(s => ({ ...s, active: false })), []);
   const playScan = () => setScan(s => ({ key: s.key + 1, reached: new Set(), active: true }));
   const startRun = () => { playScan(); run(testId); };
+
+  /* 전체 뷰: 줌인 중이면 줌 해제(→ 처음 시점), 아니면 카메라를 처음 시점으로 */
+  const resetView = () => {
+    setHoverId(null);
+    if (zoomId) setZoomId(null);
+    else minimap.reset?.();
+  };
+  useEffect(() => { setHoverId(null); }, [zoomId]);    // 카메라가 날아가면 커서 밑 부품이 바뀌므로 툴팁 정리
 
   useEffect(() => {                                    // Esc = 선택 해제
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelectedId(null); };
@@ -116,20 +126,19 @@ export default function App() {
             onSurfaceClick={onSurfaceClick}
           />
           <HoverTip node={hoverId ? nodes.find(n => n.id === hoverId) ?? null : null} state={hoverId ? getState(hoverId) : 'ok'} />
-          {zoomId && (
-            <button className="zoom-out" onClick={() => setZoomId(null)} title="배경을 더블클릭해도 돌아갈 수 있습니다">
-              <span aria-hidden>⤢</span> 전체 보기 <span className="mono muted">{zoomId}</span>
-            </button>
-          )}
+          <button className={`view-reset${zoomId ? ' is-zoomed' : ''}`} onClick={resetView}
+            title={zoomId ? `${zoomId} 확대 해제 · 전체 뷰로 (배경 더블클릭도 가능)` : '처음 시점(전체 뷰)으로'} aria-label="전체 뷰">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5" />
+            </svg>
+            전체 뷰
+          </button>
           <Minimap nodes={nodes} stateOf={getState} selectedId={PLACE_MODE ? placeId : selectedId}
             onSelect={id => (PLACE_MODE ? setPlaceId(id) : setSelectedId(id))} />
-          <div className="legend">
-            <span><i style={{ background: 'var(--pending)' }} />미점검</span>
-            <span><i style={{ background: 'var(--cause)' }} />원인</span>
-            <span><i style={{ background: 'var(--affect)' }} />영향</span>
-            <span><i style={{ background: 'var(--suspect)' }} />측정 이상</span>
-            <span><i style={{ background: 'var(--ok)' }} />정상</span>
-            <span><i style={{ background: 'var(--off)' }} />미연동</span>
+          <div className="legend" aria-label="상태 범례">
+            {LEGEND.map(s => (
+              <span key={s}><i className={`badge badge-${s}`} aria-hidden>{STATE_ICON[s]}</i>{STATE_LABEL[s]}</span>
+            ))}
           </div>
           <p className="disclaimer">부품 배치와 형상은 가상 매핑 · 기체: "KF-21A Boramae Fighter Jet" by Muhamad Mirza Arrafi, CC BY 4.0</p>
         </section>

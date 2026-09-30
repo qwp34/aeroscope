@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+/** 처음 시점 (전체 뷰). 뷰어 초기 카메라·줌 해제·전체 뷰 버튼·미니맵 ⌂ 가 모두 이 값을 씀 */
+export const HOME_VIEW = { pos: [9, 7, 12] as [number, number, number], target: [0, 2.3, 2.4] as [number, number, number] };
+
 /* 3D 캔버스(카메라) ↔ 미니맵(DOM) 사이 공유 상태
    - 카메라가 보는 곳·보이는 폭·바라보는 방향은 매 프레임 여기 적어두고, 미니맵이 자기 rAF 루프에서 읽음 (React 리렌더 없음)
    - 미니맵 버튼·클릭은 아래 명령 함수로 카메라를 움직임 (MinimapBridge 가 채워 넣음) */

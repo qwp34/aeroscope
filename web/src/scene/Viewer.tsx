@@ -7,6 +7,7 @@ import { Parts } from './Parts';
 import { Wires } from './Wires';
 import { CameraRig } from './CameraRig';
 import { MinimapBridge } from './MinimapBridge';
+import { HOME_VIEW } from './minimapStore';
 import { ScanSweep, type ScanPlan } from './ScanSweep';
 
 interface Props {
@@ -25,13 +26,12 @@ interface Props {
   onSurfaceClick?: (e: ThreeEvent<MouseEvent>) => void;
 }
 
-const TARGET: [number, number, number] = [0, 2.3, 2.4];   // 전력계통이 모인 구역
 
 export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelect, hoverId, onHover, zoomId, onZoom, dimOthers, scan, onSurfaceClick }: Props) {
   const zoomNode = zoomId ? nodes.find(n => n.id === zoomId) ?? null : null;
   return (
     <Canvas
-      camera={{ position: [9, 7, 12], fov: 38, near: 0.05, far: 200 }}
+      camera={{ position: HOME_VIEW.pos, fov: 38, near: 0.05, far: 200 }}
       dpr={[1, 2]}
       gl={{ antialias: true, alpha: true }}
       onPointerMissed={e => {                           // 배경 클릭 = 선택 해제, 배경 더블클릭 = 줌 해제
@@ -45,7 +45,7 @@ export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelec
         <Parts nodes={nodes} stateOf={stateOf} selectedId={selectedId} hoverId={hoverId} scanned={scan?.reached ?? null} dimOthers={dimOthers}
           onSelect={onSelect} onHover={onHover} onZoom={id => { onSelect(id); onZoom(id); }} />
       </Suspense>
-      <OrbitControls makeDefault target={TARGET} enableDamping minDistance={0.6} maxDistance={40} />
+      <OrbitControls makeDefault target={HOME_VIEW.target} enableDamping minDistance={0.6} maxDistance={40} />
       <CameraRig node={zoomNode} />
       <MinimapBridge />
     </Canvas>

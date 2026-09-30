@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { minimap } from './minimapStore';
+import { HOME_VIEW, minimap } from './minimapStore';
 
 /* Canvas 안에 두는 연결부
    - 매 프레임: 화면 중심·보이는 폭·바라보는 방향을 minimap 에 기록
@@ -12,7 +12,7 @@ interface Controls { target: THREE.Vector3; update: () => void; minDistance: num
 interface Pose { pos: THREE.Vector3; target: THREE.Vector3 }
 
 const MOVE_SEC = 0.4;
-const HOME: Pose = { pos: new THREE.Vector3(9, 7, 12), target: new THREE.Vector3(0, 2.3, 2.4) };
+const HOME: Pose = { pos: new THREE.Vector3(...HOME_VIEW.pos), target: new THREE.Vector3(...HOME_VIEW.target) };
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);                 // 빠르게 출발 → 부드럽게 멈춤
 
 export function MinimapBridge() {

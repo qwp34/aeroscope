@@ -95,7 +95,7 @@ export function Minimap({ nodes, stateOf, selectedId, onSelect }: Props) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       if (!minimap.silhouette) return;
-      ctx.drawImage(sil, 0, 0, W, H);
+      ctx.globalAlpha = 0.9; ctx.drawImage(sil, 0, 0, W, H); ctx.globalAlpha = 1;   // 반투명 판 위라 살짝 비치게
 
       // 부품 점
       for (const n of ns) {
