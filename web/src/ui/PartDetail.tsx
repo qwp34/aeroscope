@@ -45,7 +45,7 @@ export function PartDetail({ node, nodes, edges, diag, viewState, onSelect }: Pr
     <section className={`detail tint-${state}`} aria-label={`${id} 상세`}>
       <header className="detail-head">
         <div>
-          <div className="detail-kicker mono">{id} · {info.label}</div>
+          <div className="detail-kicker"><span className="mono">{id}</span> · {info.label}</div>
           <h2>{node.name}</h2>
         </div>
         <span className={`pill pill-${state}`}>{STATE_ICON[state]} {STATE_LABEL[state]}</span>
@@ -105,9 +105,9 @@ export function PartDetail({ node, nodes, edges, diag, viewState, onSelect }: Pr
             : '이상이 발견되지 않았습니다 (정상).'}</p>
         )}
         {inPath && prop && (
-          <p className="path mono">
+          <p className="path">
             전파 경로 {[prop.cause, ...prop.path.map(p => p[1])].map((p, i) => (
-              <span key={p}>{i > 0 && ' → '}<b className={p === id ? 'here' : ''}>{p}</b></span>
+              <span key={p}>{i > 0 && ' → '}<b className={`mono${p === id ? ' here' : ''}`}>{p}</b></span>
             ))}
           </p>
         )}

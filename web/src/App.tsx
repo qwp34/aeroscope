@@ -104,7 +104,7 @@ export default function App() {
           {diag.verdict && <span className={`verdict verdict-${diag.verdict.result}`}>{diag.verdict.text}</span>}
           <label className="test-pick" title={`가상 호기 번호 · 데이터 ${scenarioOf(testId).source}`}>
             <span>{AIRCRAFT_TYPE}</span>
-            <select className="mono" value={testId} disabled={diag.running} onChange={e => changeTest(e.target.value)}>
+            <select value={testId} disabled={diag.running} onChange={e => changeTest(e.target.value)}>
               {SCENARIOS.map(s => <option key={s.testId} value={s.testId}>{s.label}</option>)}
             </select>
           </label>
@@ -135,6 +135,9 @@ export default function App() {
             onSurfaceClick={onSurfaceClick}
           />
           <HoverTip node={hoverId ? nodes.find(n => n.id === hoverId) ?? null : null} state={hoverId ? getState(hoverId) : 'ok'} />
+          <p className="ctrl-hint" aria-label="조작법">
+            <span><b>회전</b> 좌드래그</span><span><b>이동</b> 우드래그 · 방향키</span><span><b>확대</b> 휠</span><span><b>포커스</b> 부품 더블클릭</span>
+          </p>
           {/* 부품 상세 팝업: 3D 화면 위 왼쪽에 떠 있음 (사이드바는 에이전트 트레이스만) */}
           {!PLACE_MODE && selectedId && nodes.find(n => n.id === selectedId) && (
             <div ref={popRef} className={`detail-pop${popDrag.dragging ? ' is-dragging' : ''}`} {...popDrag.props}>

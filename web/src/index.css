@@ -10,7 +10,7 @@
   --holo: #8cc8d9; --holo-deep: #3d6b78;          /* 강조색: 네온 시안 대신 채도 낮춘 청회색 */
   --pending: #7c7c7c; --cause: #ff5c5c; --affect: #ffc53d; --suspect: #4f7dff; --ok: #3dd68c; --off: #5e7095;
   --sans: 'Noto Sans KR', -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'IBM Plex Mono', Menlo, Consolas, monospace;
+  --mono: 'IBM Plex Mono', 'Noto Sans KR', Menlo, Consolas, monospace;   /* 모노엔 한글이 없음 → 한글은 Noto Sans KR 로 */
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -40,7 +40,7 @@ button { font: inherit; color: inherit; }
 .btn-primary:hover:not(:disabled) { background: #ffffff; border-color: #ffffff; }
 .btn-primary:disabled { background: #6a6a6a; border-color: #6a6a6a; color: #1b1b1b; opacity: 1; }
 
-.verdict { font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: .08em; padding: 3px 9px; border-radius: 5px; }
+.verdict { font-size: 12px; font-weight: 700; letter-spacing: .02em; padding: 3px 9px; border-radius: 5px; }
 .verdict-fail { background: #ff5c5c22; color: var(--cause); }
 .verdict-hold { background: #4f7dff22; color: #9db6ff; }
 .verdict-pass { background: #3dd68c22; color: var(--ok); }
@@ -63,12 +63,12 @@ button { font: inherit; color: inherit; }
 .badge-pending { background: var(--pending); color: #1b1b1b; } .badge-cause { background: var(--cause); } .badge-affect { background: var(--affect); }
 .badge-suspect { background: var(--suspect); color: #fff; } .badge-ok { background: var(--ok); } .badge-off { background: var(--off); color: #fff; }
 .disclaimer { position: absolute; left: 16px; bottom: 8px; margin: 0; font-size: 10.5px; color: var(--ink-3); pointer-events: none; }
-.loading { font-family: var(--mono); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.loading { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 
 .panel { background: var(--surface); overflow-y: auto; min-height: 0; }
 .panel-body { padding: 16px; display: grid; gap: 12px; align-content: start; }
 .panel-title { margin: 2px 0 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
-.section-label { margin: 6px 0 0; font-family: var(--mono); font-size: 10px; letter-spacing: .11em; text-transform: uppercase; color: var(--ink-3); }
+.section-label { margin: 6px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--ink-3); }
 .hint { margin: 0; font-size: 12.5px; color: var(--ink-3); }
 .hint b { color: var(--ink-2); font-weight: 500; }
 
@@ -78,7 +78,7 @@ button { font: inherit; color: inherit; }
 .card-head { display: flex; align-items: center; justify-content: space-between; }
 .evidence { margin: 6px 0; padding-left: 16px; font-size: 11.5px; color: var(--ink-2); }
 
-.pill { font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 20px; border: 1px solid currentColor; }
+.pill { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 20px; border: 1px solid currentColor; }
 .pill-cause { color: var(--cause); } .pill-affect { color: var(--affect); } .pill-suspect { color: var(--suspect); }
 .pill-ok, .pill-done { color: var(--ok); } .pill-off { color: var(--off); } .pill-pending { color: #a8a8a8; } .pill-todo { color: var(--affect); }
 
@@ -198,7 +198,7 @@ button { font: inherit; color: inherit; }
 
 /* ── 기체(시나리오) 선택 ── */
 .test-pick { display: inline-flex; align-items: center; gap: 8px; }
-.test-pick select { appearance: none; padding: 5px 26px 5px 10px; border-radius: 6px; border: 1px solid var(--line); color: var(--ink); font-weight: 600; font-size: 13px; cursor: pointer;
+.test-pick select { appearance: none; padding: 5px 26px 5px 10px; border-radius: 6px; border: 1px solid var(--line); color: var(--ink); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer;
   background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239baecb' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center; }
 .test-pick select:hover:not(:disabled) { border-color: var(--holo-deep); }
 .test-pick select:disabled { opacity: .5; cursor: default; }
@@ -268,11 +268,15 @@ button { font: inherit; color: inherit; }
 .chat-send:disabled { background: #3a3a3a; color: #777; cursor: default; }
 
 /* ───────── 부품 상세 팝업 (3D 화면 왼쪽 위, 전체 뷰 버튼 아래) ───────── */
-.detail-pop { position: absolute; top: 56px; left: 12px; z-index: 25; width: 340px; max-height: calc(100% - 110px); overflow-y: auto; scrollbar-width: none; border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .55); animation: rise .22s ease-out; }
+.detail-pop { position: absolute; top: 56px; left: 12px; z-index: 25; width: 340px; max-height: calc(100% - 110px); overflow-y: auto; scrollbar-width: none; border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .55); }   /* 떠오르는 애니메이션은 안쪽 .detail 이 담당 (부품마다 새로 뜸) */
 .detail-pop::-webkit-scrollbar { display: none; }
 .detail-pop .detail { background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(10px); }
-.detail-pop .detail-head { cursor: grab; touch-action: none; }
-.detail-pop.is-dragging { animation: none; } .detail-pop.is-dragging .detail-head { cursor: grabbing; }
-.detail-pop.is-dragging .detail { animation: none; }
+.detail-pop .detail-head { cursor: grab; touch-action: none; user-select: none; }
+.detail-pop.is-dragging .detail-head { cursor: grabbing; }
 @media (max-width: 1100px) { .detail-pop { width: min(340px, calc(100% - 24px)); } }
 .detail-foot { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* ───────── 조작법 힌트 (3D 화면 왼쪽 위) ───────── */
+.ctrl-hint { position: absolute; top: 12px; left: 12px; z-index: 20; margin: 0; display: flex; gap: 12px; padding: 5px 10px; border-radius: 8px; border: 1px solid #ffffff12; background: rgba(20, 20, 20, .5); backdrop-filter: blur(8px); font-size: 11px; color: #9a9a9a; pointer-events: none; }
+.ctrl-hint b { font-weight: 600; color: #d0d0d0; margin-right: 3px; }
+@media (max-width: 1100px) { .ctrl-hint { display: none; } }

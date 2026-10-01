@@ -22,7 +22,7 @@ export function ChatBox({ lines, busy, ready, onSend }: Props) {
     <section className={`chat ${open ? 'chat-open' : ''}`} aria-label="검사 Agent 질의응답">
       <header className="chat-head">
         <span className="chat-title"><i className="chat-dot" />검사 Agent</span>
-        <span className="chat-status mono">{busy ? '답변 중…' : ready ? '진단 완료' : '진단 전'}</span>
+        <span className="chat-status">{busy ? '답변 중…' : ready ? '진단 완료' : '진단 전'}</span>
         <button className="chat-fold" onClick={() => setOpen(o => !o)} title={open ? '접기' : '펼치기'} aria-expanded={open}>
           {/* 펼쳐져 있으면 ∨ (접기), 접혀 있으면 ∧ (펼치기) */}
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

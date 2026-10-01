@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 
 /** 처음 시점 (전체 뷰). 뷰어 초기 카메라·줌 해제·전체 뷰 버튼·미니맵 ⌂ 가 모두 이 값을 씀 */
-export const HOME_VIEW = { pos: [9, 7, 12] as [number, number, number], target: [0, 2.3, 2.4] as [number, number, number] };
+/* 처음 시점. target = 회전 중심: 기체 앞머리가 아니라 점검 부품 무리의 가운데(BAT2 z 2.75 ~ ST516 z -0.45)
+   → 드래그 회전 때 기체가 제자리에서 도는 느낌 */
+export const HOME_VIEW = { pos: [11.2, 8, 12] as [number, number, number], target: [0, 2.3, 0.9] as [number, number, number] };
 
 /* 3D 캔버스(카메라) ↔ 미니맵(DOM) 사이 공유 상태
    - 카메라가 보는 곳·보이는 폭·바라보는 방향은 매 프레임 여기 적어두고, 미니맵이 자기 rAF 루프에서 읽음 (React 리렌더 없음)

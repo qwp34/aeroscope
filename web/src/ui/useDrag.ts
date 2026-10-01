@@ -12,12 +12,15 @@ export function useDrag({ handle }: Opt = {}) {
   const [off, setOff] = useState<Pt>({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const start = useRef<{ p: Pt; off: Pt; min: Pt; max: Pt } | null>(null);
+  const onHandle = useRef(false);                   // 마지막 pointerdown 이 손잡이 위였는지 (더블클릭 판정용)
 
   const onPointerDown = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    onHandle.current = false;
     if (e.button !== 0) return;
     const t = e.target as HTMLElement;
     if (t.closest('button, a, input, select, textarea, canvas')) return;
     if (handle && !t.closest(handle)) return;
+    onHandle.current = true;
     const el = e.currentTarget;
     const parent = el.offsetParent as HTMLElement | null;
     if (!parent) return;
@@ -30,7 +33,7 @@ export function useDrag({ handle }: Opt = {}) {
     };
     el.setPointerCapture(e.pointerId);
     setDragging(true);
-    e.preventDefault();
+    // preventDefault 는 하지 않음: 하면 click/dblclick 이 안 올라와서 더블클릭 제자리가 안 됨 (글자 선택 방지는 CSS user-select 로)
   }, [handle, off]);
 
   const onPointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
@@ -50,12 +53,11 @@ export function useDrag({ handle }: Opt = {}) {
     e.currentTarget.releasePointerCapture(e.pointerId);
   }, []);
 
-  const onDoubleClick = useCallback((e: React.MouseEvent<HTMLElement>) => {
-    const t = e.target as HTMLElement;
-    if (t.closest('button, a, input, select, canvas')) return;
-    if (handle && !t.closest(handle)) return;
+  // 포인터 캡처 중엔 click/dblclick 의 target 이 창 자체로 바뀌므로, 손잡이 여부는 pointerdown 때 기록한 값으로 판단
+  const onDoubleClick = useCallback(() => {
+    if (!onHandle.current) return;
     setOff({ x: 0, y: 0 });
-  }, [handle]);
+  }, []);
 
   const moved = off.x !== 0 || off.y !== 0;
   return {

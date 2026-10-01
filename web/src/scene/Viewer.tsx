@@ -1,5 +1,5 @@
-import { Suspense } from 'react';
-import { Canvas, type ThreeEvent } from '@react-three/fiber';
+import { Suspense, useEffect } from 'react';
+import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, Html } from '@react-three/drei';
 import type { MappingEdge, MappingNode, PropagationEvent, ViewState } from '../types';
 import { Airframe } from './Airframe';
@@ -26,6 +26,31 @@ interface Props {
   onSurfaceClick?: (e: ThreeEvent<MouseEvent>) => void;
 }
 
+/* 조작법 (웹 3D 뷰어 관례: Sketchfab · three.js 기본값과 같음)
+   - 좌클릭 드래그: 회전          - 우클릭 드래그 / Shift+좌드래그: 상하좌우 이동(팬)
+   - 휠: 커서 쪽으로 확대·축소      - 방향키: 이동 (글자 입력 중이 아니면 언제든)
+   - 부품 더블클릭: 그 부품으로 날아감   - 빈 곳 더블클릭 / 미니맵 ⌂: 전체 뷰
+   - 터치: 한 손가락 회전, 두 손가락 이동·확대 */
+function KeyPan() {
+  const controls = useThree(s => s.controls) as unknown as { listenToKeyEvents?: (el: HTMLElement) => void; stopListenToKeyEvents?: () => void; keyPanSpeed?: number } | null;
+  const el = useThree(s => s.gl.domElement);
+  useEffect(() => {
+    if (!controls?.listenToKeyEvents) return;
+    controls.keyPanSpeed = 14;
+    controls.listenToKeyEvents(el);                       // OrbitControls 의 방향키 처리는 캔버스에 붙음
+    const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+    const onKey = (e: KeyboardEvent) => {                 // 포커스가 어디 있든 방향키를 캔버스로 넘김 (글자 입력 중은 제외)
+      if (!ARROWS.includes(e.code) || e.target === el) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();                                  // 페이지 스크롤 막기
+      el.dispatchEvent(new KeyboardEvent('keydown', { code: e.code, key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey }));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); controls.stopListenToKeyEvents?.(); };
+  }, [controls, el]);
+  return null;
+}
 
 export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelect, hoverId, onHover, zoomId, onZoom, dimOthers, scan, onSurfaceClick }: Props) {
   const zoomNode = zoomId ? nodes.find(n => n.id === zoomId) ?? null : null;
@@ -47,6 +72,7 @@ export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelec
       </Suspense>
       {/* zoomToCursor: 휠 확대·축소가 화면 가운데(기체 앞머리)가 아니라 마우스 커서 쪽으로 들어감 */}
       <OrbitControls makeDefault target={HOME_VIEW.target} enableDamping minDistance={0.6} maxDistance={40} zoomToCursor />
+      <KeyPan />
       <CameraRig node={zoomNode} />
       <MinimapBridge />
     </Canvas>
