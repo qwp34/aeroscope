@@ -3,7 +3,8 @@ import type { DiagnosisState } from '../state/useDiagnosis';
 import { ACTION, KIND_INFO, sensorMeasure, STATE_ICON, STATE_LABEL } from '../data/partInfo';
 import { PartPreview } from '../scene/PartPreview';
 
-/* 사이드바 부품 상세 (부품 클릭 즉시 로드)
+/* 부품 상세 팝업 (부품 클릭 즉시 로드, 3D 화면 위에 뜸)
+   - 순서: 제목 → 미리보기·기본 정보 → 권장 조치(결론) → Agent 판정(근거) → 계통 연결 → 부품 설명
    - 카드 배경은 상태 색 톤 (원인 장미빛 / 영향 황토 / 측정이상 네이비 / 정상 그린 / 미연동 그레이)
    - 연결 부품을 누르면 그 부품이 선택됨 → 3D 마커도 같이 이동 */
 
@@ -62,7 +63,17 @@ export function PartDetail({ node, nodes, edges, diag, viewState, onSelect }: Pr
           <dt>배치</dt><dd>{node.placeholder ? <span className="pill pill-todo">임시</span> : '1차 배치안'}</dd>
         </dl>
       </div>
-      <p className="muted small">{info.role} <span className="note">형상은 대표 형상이며, 실제 KF-21 탑재 부품이 아닙니다.</span></p>
+
+      <div className={`action action-${state}`}>
+        <p className="section-label">권장 조치</p>
+        <p className="action-title">{action.title}</p>
+        <p className="small">{action.text}</p>
+        {(state === 'cause' || state === 'suspect') && (
+          <ul className="checks">
+            {(state === 'suspect' ? KIND_INFO.sensor.checks : info.checks).map(c => <li key={c}>{c}</li>)}
+          </ul>
+        )}
+      </div>
 
       <div className="detail-sec">
         <p className="section-label">Agent 판정</p>
@@ -103,17 +114,6 @@ export function PartDetail({ node, nodes, edges, diag, viewState, onSelect }: Pr
         )}
       </div>
 
-      <div className={`action action-${state}`}>
-        <p className="section-label">권장 조치</p>
-        <p className="action-title">{action.title}</p>
-        <p className="small">{action.text}</p>
-        {(state === 'cause' || state === 'suspect') && (
-          <ul className="checks">
-            {(state === 'suspect' ? KIND_INFO.sensor.checks : info.checks).map(c => <li key={c}>{c}</li>)}
-          </ul>
-        )}
-      </div>
-
       <div className="detail-sec">
         <p className="section-label">계통 연결</p>
         <div className="links">
@@ -138,6 +138,9 @@ export function PartDetail({ node, nodes, edges, diag, viewState, onSelect }: Pr
           )}
         </div>
       </div>
+
+      {/* 부품 설명은 맨 아래: 검사자는 부품을 이미 알고 있으니 결론(조치) → 근거(판정) → 연결 순으로 */}
+      <p className="muted small detail-foot">{info.role} <span className="note">형상은 대표 형상이며, 실제 KF-21 탑재 부품이 아닙니다.</span></p>
     </section>
   );
 }

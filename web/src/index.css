@@ -270,3 +270,4 @@ button { font: inherit; color: inherit; }
 .detail-pop.is-dragging { animation: none; } .detail-pop.is-dragging .detail-head { cursor: grabbing; }
 .detail-pop.is-dragging .detail { animation: none; }
 @media (max-width: 1100px) { .detail-pop { width: min(340px, calc(100% - 24px)); } }
+.detail-foot { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); }
