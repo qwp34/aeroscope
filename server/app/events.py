@@ -139,7 +139,11 @@ def tool_events(dg: Diagnosis, tool: str, seq: int, note: str = '') -> list[tupl
 
 
 def report_no(test_id: str) -> str:
-    return f"ATR-{date.today():%Y-%m%d}-{test_id.split('-')[-1]}"
+    """A-017 → 017, 원본 파일명(Exp_1127_003f_pb_ADAPT-Lite) → 1127-003F"""
+    import re
+    m = re.match(r'Exp_(\d+)(?:_(\w+?))?_pb', test_id)
+    tail = '-'.join(x for x in m.groups() if x).upper() if m else test_id.split('-')[-1]
+    return f"ATR-{date.today():%Y-%m%d}-{tail}"
 
 
 def closing_events(dg: Diagnosis) -> list[tuple[int, dict]]:
