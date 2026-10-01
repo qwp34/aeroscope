@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { MappingNode, ViewState } from '../types';
 import { minimap } from '../scene/minimapStore';
+import { useDrag } from './useDrag';
 
 /* 미니맵 (LoL 미니맵처럼)
    - 기체를 위에서 본 평면도 + 부품 점(상태 색) + 지금 화면에 보이는 영역(사각형)
@@ -35,6 +36,7 @@ interface Props {
 }
 
 export function Minimap({ nodes, stateOf, selectedId, onSelect }: Props) {
+  const drag = useDrag({ handle: '.drag-handle' });
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef({ nodes, stateOf, selectedId, onSelect });
   useEffect(() => { live.current = { nodes, stateOf, selectedId, onSelect }; });
@@ -184,8 +186,9 @@ export function Minimap({ nodes, stateOf, selectedId, onSelect }: Props) {
   }, []);
 
   return (
-    <div className="minimap" aria-label="미니맵: 클릭하거나 드래그하면 화면이 이동합니다">
-      <div className="minimap-head"><span>MAP</span><span className="muted">클릭·드래그로 이동</span></div>
+    <div className={`minimap${drag.moved ? ' is-moved' : ''}${drag.dragging ? ' is-dragging' : ''}`} {...drag.props}
+      aria-label="미니맵: 클릭하거나 드래그하면 화면이 이동합니다. 제목줄을 끌면 미니맵 위치가 바뀝니다">
+      <div className="minimap-head drag-handle" title="끌어서 옮기기 · 더블클릭하면 제자리"><span>MAP</span><span className="muted">클릭·드래그로 이동</span></div>
       <canvas ref={canvas} style={{ width: W, height: H }} />
       <div className="minimap-tools" role="toolbar" aria-label="시점 조작">
         <button onClick={() => minimap.orbit?.(Math.PI / 4)} title="왼쪽으로 회전 (45°)" aria-label="왼쪽으로 회전">{ICON.left}</button>

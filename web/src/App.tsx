@@ -6,6 +6,8 @@ import { Viewer } from './scene/Viewer';
 import { planScan } from './scene/ScanSweep';
 import { useDiagnosis, stateOf } from './state/useDiagnosis';
 import { DiagnosisPanel } from './ui/DiagnosisPanel';
+import { PartDetail } from './ui/PartDetail';
+import { useDrag } from './ui/useDrag';
 import { ChatBox } from './ui/ChatBox';
 import { PlacementPanel } from './ui/PlacementPanel';
 import { HoverTip } from './ui/HoverTip';
@@ -19,6 +21,7 @@ const PLACE_MODE = new URLSearchParams(location.search).has('place');
 
 export default function App() {
   const { state: diag, run, chat, clear } = useDiagnosis();
+  const popDrag = useDrag({ handle: '.detail-head' });        // 부품 상세 팝업은 제목줄을 잡고 끌기
   const [testId, setTestId] = useState(SCENARIOS[SCENARIOS.length - 1].testId);
   const [nodes, setNodes] = useState<MappingNode[]>(mapping.nodes);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -130,6 +133,13 @@ export default function App() {
             onSurfaceClick={onSurfaceClick}
           />
           <HoverTip node={hoverId ? nodes.find(n => n.id === hoverId) ?? null : null} state={hoverId ? getState(hoverId) : 'ok'} />
+          {/* 부품 상세 팝업: 3D 화면 위 왼쪽에 떠 있음 (사이드바는 에이전트 트레이스만) */}
+          {!PLACE_MODE && selectedId && nodes.find(n => n.id === selectedId) && (
+            <div className={`detail-pop${popDrag.dragging ? ' is-dragging' : ''}`} {...popDrag.props}>
+              {/* key = 부품 ID → 다른 부품을 누르면 카드가 새로 떠오름. 옮긴 위치는 유지 */}
+              <PartDetail key={selectedId} node={nodes.find(n => n.id === selectedId)!} nodes={nodes} edges={mapping.edges} diag={diag} viewState={getState} onSelect={setSelectedId} />
+            </div>
+          )}
           <button className={`view-reset${zoomId ? ' is-zoomed' : ''}`} onClick={resetView}
             title={zoomId ? `${zoomId} 확대 해제 · 전체 뷰로 (배경 더블클릭도 가능)` : '처음 시점(전체 뷰)으로'} aria-label="전체 뷰">
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -151,7 +161,7 @@ export default function App() {
           <div className="panel">
             {PLACE_MODE
               ? <PlacementPanel mapping={mapping} nodes={nodes} activeId={placeId} setActiveId={setPlaceId} depth={depth} setDepth={setDepth} />
-              : <DiagnosisPanel diag={diag} nodes={nodes} edges={mapping.edges} selectedId={selectedId} viewState={getState} onSelect={setSelectedId} />}
+              : <DiagnosisPanel diag={diag} />}
           </div>
           {!PLACE_MODE && <ChatBox lines={diag.chat} busy={diag.chatBusy} ready={diag.steps.length > 0 && !diag.running} onSend={chat} />}
         </aside>

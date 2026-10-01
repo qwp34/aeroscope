@@ -114,9 +114,9 @@ function Part({ node, state, selected, ghost, hovered, hit, onSelect, onZoom, on
         </mesh>
       )}
       {selected && (
-        /* 선택 마커: 부품 위에 떠서 까딱이는 작은 핀 (화면 고정 크기) */
+        /* 선택 마커: 부품 위에 고정된 흰 핀 (화면 고정 크기, 움직이지 않음) */
         <Html center position={[0, r * 2.0, 0]} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-          <div className={`sel-marker st-${state}`} aria-hidden><i /></div>
+          <div className="sel-marker" aria-hidden><i /></div>
         </Html>
       )}
     </group>
