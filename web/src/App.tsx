@@ -6,6 +6,7 @@ import { Viewer } from './scene/Viewer';
 import { planScan } from './scene/ScanSweep';
 import { useDiagnosis, stateOf } from './state/useDiagnosis';
 import { DiagnosisPanel } from './ui/DiagnosisPanel';
+import { ChatBox } from './ui/ChatBox';
 import { PlacementPanel } from './ui/PlacementPanel';
 import { HoverTip } from './ui/HoverTip';
 import { Minimap } from './ui/Minimap';
@@ -17,7 +18,7 @@ const mapping = mappingJson as Mapping;
 const PLACE_MODE = new URLSearchParams(location.search).has('place');
 
 export default function App() {
-  const { state: diag, run, clear } = useDiagnosis();
+  const { state: diag, run, chat, clear } = useDiagnosis();
   const [testId, setTestId] = useState(SCENARIOS[SCENARIOS.length - 1].testId);
   const [nodes, setNodes] = useState<MappingNode[]>(mapping.nodes);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -85,11 +86,14 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark">◈</span>
-          <div>
-            <div className="brand-name">AEROSCOPE</div>
-            <div className="brand-sub">최종조립 전력계통 통합시험 · AI 검사 Agent</div>
-          </div>
+          <span className="brand-mark" aria-hidden>
+            {/* 흰 비행기 (전투기 실루엣) */}
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+              <path d="M12 1.5c.6 0 1.1 1.6 1.4 4.2l.3 3.2 8.3 5.1v2.3l-8.2-2.6-.3 3.9 2.4 1.8v1.6L12 19.6 8.1 21v-1.6l2.4-1.8-.3-3.9L2 16.3V14l8.3-5.1.3-3.2C10.9 3.1 11.4 1.5 12 1.5z" />
+            </svg>
+          </span>
+          <span className="brand-name">AEROSCOPE</span>
+          <span className="brand-sub">최종조립 전력계통 통합시험 · AI 검사 Agent</span>
         </div>
         <div className="meta">
           <label className="test-pick" title={`가상 호기 번호 · 데이터 ${scenarioOf(testId).source}`}>
@@ -143,10 +147,13 @@ export default function App() {
           <p className="disclaimer">부품 배치와 형상은 가상 매핑 · 기체: "KF-21A Boramae Fighter Jet" by Muhamad Mirza Arrafi, CC BY 4.0</p>
         </section>
 
-        <aside className="panel">
-          {PLACE_MODE
-            ? <PlacementPanel mapping={mapping} nodes={nodes} activeId={placeId} setActiveId={setPlaceId} depth={depth} setDepth={setDepth} />
-            : <DiagnosisPanel diag={diag} nodes={nodes} edges={mapping.edges} selectedId={selectedId} viewState={getState} onSelect={setSelectedId} />}
+        <aside className="side">
+          <div className="panel">
+            {PLACE_MODE
+              ? <PlacementPanel mapping={mapping} nodes={nodes} activeId={placeId} setActiveId={setPlaceId} depth={depth} setDepth={setDepth} />
+              : <DiagnosisPanel diag={diag} nodes={nodes} edges={mapping.edges} selectedId={selectedId} viewState={getState} onSelect={setSelectedId} />}
+          </div>
+          {!PLACE_MODE && <ChatBox lines={diag.chat} busy={diag.chatBusy} ready={diag.steps.length > 0 && !diag.running} onSend={chat} />}
         </aside>
       </main>
 

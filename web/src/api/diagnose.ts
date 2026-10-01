@@ -6,15 +6,32 @@ import { SCENARIOS, scenarioOf } from '../data/scenarios';
    - 없으면 목업 재생
    반환값은 취소 함수 */
 const API_URL = import.meta.env.VITE_API_URL as string | undefined;
+type OnEvent = (e: DiagnosisEvent) => void;
 
-export function startDiagnosis(testId: string, onEvent: (e: DiagnosisEvent) => void): () => void {
-  return API_URL ? streamFromServer(testId, onEvent) : replayMock(testId, onEvent);
+/** 화면은 KF21-0xx 로 보여 주고, 서버엔 DXC 원본 파일 이름으로 요청 (서버가 그대로 받음) */
+const apiIdOf = (testId: string) => SCENARIOS.find(s => s.testId === testId)?.apiId ?? testId;
+
+export function startDiagnosis(testId: string, onEvent: OnEvent): () => void {
+  return API_URL
+    ? streamSSE(`/api/tests/${encodeURIComponent(apiIdOf(testId))}/diagnose`, undefined, onEvent)
+    : replay(scenarioOf(testId).events, onEvent);
 }
 
-function replayMock(testId: string, onEvent: (e: DiagnosisEvent) => void): () => void {
+/** 질의응답 (챗봇). 백엔드가 없으면 안내 문구만 돌려줌 */
+const mockChatReply = (q: string) =>
+  `(목업) "${q}" — 백엔드가 연결되면 진단 결과와 성적서를 근거로 답변합니다. web/.env.local 에 VITE_API_URL 을 설정하세요.`;
+
+export function sendChat(testId: string, message: string, onEvent: OnEvent): () => void {
+  return API_URL
+    ? streamSSE(`/api/tests/${encodeURIComponent(apiIdOf(testId))}/chat`, { message }, onEvent)
+    : replay([{ delay: 600, event: { type: 'chat.message', role: 'assistant', text: mockChatReply(message) } },
+              { delay: 0, event: { type: 'run.complete' } }], onEvent);
+}
+
+function replay(events: { delay: number; event: DiagnosisEvent }[], onEvent: OnEvent): () => void {
   const timers: number[] = [];
   let t = 0;
-  for (const { delay, event } of scenarioOf(testId).events) {
+  for (const { delay, event } of events) {
     t += delay;
     timers.push(window.setTimeout(() => onEvent(event), t));
   }
@@ -22,17 +39,16 @@ function replayMock(testId: string, onEvent: (e: DiagnosisEvent) => void): () =>
 }
 
 /* POST 요청이라 EventSource(GET 전용) 대신 fetch 스트림을 직접 읽음 */
-function streamFromServer(testId: string, onEvent: (e: DiagnosisEvent) => void): () => void {
+function streamSSE(path: string, body: object | undefined, onEvent: OnEvent): () => void {
   const ctrl = new AbortController();
   (async () => {
-    // 화면은 KF21-0xx 로 보여 주고, 서버엔 DXC 원본 파일 이름으로 요청 (서버가 그대로 받음)
-    const apiId = SCENARIOS.find(s => s.testId === testId)?.apiId ?? testId;   // 목록에 없으면 받은 ID 그대로
-    const res = await fetch(`${API_URL}/api/tests/${encodeURIComponent(apiId)}/diagnose`, {
+    const res = await fetch(`${API_URL}${path}`, {
       method: 'POST',
-      headers: { Accept: 'text/event-stream' },
+      headers: { Accept: 'text/event-stream', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
       signal: ctrl.signal,
     });
-    if (!res.ok || !res.body) throw new Error(`진단 요청 실패: HTTP ${res.status}`);
+    if (!res.ok || !res.body) throw new Error(`요청 실패: HTTP ${res.status} (${path})`);
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buf = '';
     for (;;) {

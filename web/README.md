@@ -31,6 +31,11 @@ VITE_API_URL=http://localhost:8000
 `POST {VITE_API_URL}/api/tests/:testId/diagnose` 가 SSE로 이벤트를 보내면 화면이 그대로 따라 움직여.
 이벤트 형식은 `src/types/index.ts` 참고.
 
+계약 확장 (서버 `main.py`와 맞춤):
+
+- `report.draft` → 성적서 초안 패널 (마크다운 그대로 표시, 복사 버튼)
+- 챗봇(사이드바 오른쪽 아래): `POST /api/tests/:testId/chat { message }` → SSE 로 `chat.message` 한 번, 그다음 `run.complete`. 웹이 먼저 틀을 잡았고 백엔드가 여기에 맞춰 붙임. 백엔드 없으면 안내 문구만 돌려줌
+
 화면의 호기 번호(KF21-015~017)는 요청할 때 `scenarios.ts`의 `apiId`(DXC 원본 파일 이름, 예: `Exp_1316_pb_ADAPT-Lite`)로 바뀌어. 서버가 원본 파일 이름을 그대로 받아서 서버 수정 없이 동작해.
 
 ## 폴더 구조
@@ -61,6 +66,8 @@ src/
 └─ ui/
    ├─ DiagnosisPanel.tsx  사이드바: 선택 부품 상세 + 에이전트 트레이스
    ├─ PartDetail.tsx      부품 상세 (판정 근거, 권장 조치, 상류/하류 연결, 상태별 배경 톤)
+   ├─ ReportView.tsx      검사성적서 초안 (report.draft 마크다운)
+   ├─ ChatBox.tsx         챗봇 도크 (사이드바 오른쪽 아래)
    ├─ HoverTip.tsx        호버 툴팁
    ├─ highlight.tsx       에이전트 로그 하이라이트 (부품 ID·수치 변화·판단 문구 색)
    ├─ Minimap.tsx         미니맵 (LoL 미니맵처럼 클릭·드래그로 화면 이동)

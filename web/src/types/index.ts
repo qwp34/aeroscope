@@ -100,6 +100,16 @@ export interface RunCompleteEvent {
   type: 'run.complete';
 }
 
+/* ───────── 계약 확장: 질의응답 (웹에서 먼저 틀을 잡음, 백엔드가 맞춰 붙임) ───────── */
+
+/** 질의응답 답변. POST /api/tests/:testId/chat { message } → SSE 로 chat.message 뒤 run.complete */
+export interface ChatMessageEvent {
+  type: 'chat.message';
+  role: 'assistant';
+  text: string;
+}
+
 export type DiagnosisEvent =
   | AgentStepEvent | ComponentStateEvent | PropagationEvent
-  | VerdictEvent | ReportDraftEvent | RunCompleteEvent;
+  | VerdictEvent | ReportDraftEvent | RunCompleteEvent
+  | ChatMessageEvent;

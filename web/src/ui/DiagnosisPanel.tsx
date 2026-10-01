@@ -2,6 +2,7 @@ import type { MappingEdge, MappingNode, ViewState } from '../types';
 import type { DiagnosisState } from '../state/useDiagnosis';
 import { PartDetail } from './PartDetail';
 import { highlight } from './highlight';
+import { ReportView } from './ReportView';
 
 const TOOL_LABEL: Record<string, string> = {
   load_test_data: '시험 데이터 적재',
@@ -46,6 +47,8 @@ export function DiagnosisPanel({ diag, nodes, edges, selectedId, viewState, onSe
           </li>
         ))}
       </ol>
+
+      {diag.report && <ReportView report={diag.report} />}
     </div>
   );
 }
