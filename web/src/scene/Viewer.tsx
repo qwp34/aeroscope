@@ -45,7 +45,8 @@ export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelec
         <Parts nodes={nodes} stateOf={stateOf} selectedId={selectedId} hoverId={hoverId} scanned={scan?.reached ?? null} dimOthers={dimOthers}
           onSelect={onSelect} onHover={onHover} onZoom={id => { onSelect(id); onZoom(id); }} />
       </Suspense>
-      <OrbitControls makeDefault target={HOME_VIEW.target} enableDamping minDistance={0.6} maxDistance={40} />
+      {/* zoomToCursor: 휠 확대·축소가 화면 가운데(기체 앞머리)가 아니라 마우스 커서 쪽으로 들어감 */}
+      <OrbitControls makeDefault target={HOME_VIEW.target} enableDamping minDistance={0.6} maxDistance={40} zoomToCursor />
       <CameraRig node={zoomNode} />
       <MinimapBridge />
     </Canvas>

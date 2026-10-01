@@ -22,12 +22,17 @@ export function ChatBox({ lines, busy, ready, onSend }: Props) {
     <section className={`chat ${open ? 'chat-open' : ''}`} aria-label="검사 Agent 질의응답">
       <header className="chat-head">
         <span className="chat-title"><i className="chat-dot" />검사 Agent</span>
-        <span className="chat-status mono">{busy ? '답변 중…' : ready ? '진단 완료 · 질문 가능' : '진단 전'}</span>
-        <button className="icon-btn" onClick={() => setOpen(o => !o)} title={open ? '접기' : '펼치기'} aria-expanded={open}>{open ? '▾' : '▴'}</button>
+        <span className="chat-status mono">{busy ? '답변 중…' : ready ? '진단 완료' : '진단 전'}</span>
+        <button className="chat-fold" onClick={() => setOpen(o => !o)} title={open ? '접기' : '펼치기'} aria-expanded={open}>
+          {/* 펼쳐져 있으면 ∨ (접기), 접혀 있으면 ∧ (펼치기) */}
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            {open ? <path d="M3 6l5 5 5-5" /> : <path d="M3 10l5-5 5 5" />}
+          </svg>
+        </button>
       </header>
-      {open && (
+      {open && (ready || lines.length > 0) && (
         <div className="chat-lines">
-          <div className="chat-line chat-assistant">{HELLO}</div>
+          {(ready || lines.length > 0) && <div className="chat-line chat-assistant">{HELLO}</div>}
           {lines.map((l, i) => <div key={i} className={`chat-line chat-${l.role}`}>{l.text}</div>)}
           {busy && <div className="chat-line chat-assistant chat-wait"><i /><i /><i /></div>}
           <div ref={endRef} />
@@ -35,8 +40,8 @@ export function ChatBox({ lines, busy, ready, onSend }: Props) {
       )}
       <form className="chat-form" onSubmit={e => { e.preventDefault(); send(); }}>
         <input value={text} onChange={e => setText(e.target.value)} onFocus={() => setOpen(true)}
-          placeholder={ready ? '질문을 입력하세요' : '진단을 실행하면 질문할 수 있습니다'} disabled={busy} aria-label="질문" />
-        <button className="chat-send" type="submit" disabled={busy || !text.trim()} aria-label="보내기">
+          placeholder={ready ? '질문을 입력하세요' : '모델 진단 후 질문해 주세요'} disabled={busy || !ready} aria-label="질문" />
+        <button className="chat-send" type="submit" disabled={busy || !ready || !text.trim()} aria-label="보내기">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
         </button>
       </form>

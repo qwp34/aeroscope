@@ -58,9 +58,8 @@ export function PartDetail({ node, nodes, edges, diag, viewState, onSelect }: Pr
         </div>
         <dl className="kv">
           <dt>종류</dt><dd>{info.label}</dd>
-          <dt>구역</dt><dd>{node.zone ?? '—'}</dd>
+          <dt>구역</dt><dd>{node.zone ?? '—'}{node.placeholder && <> <span className="pill pill-todo" title="좌표가 임시값입니다">임시</span></>}</dd>
           <dt>좌표</dt><dd className="mono">{node.pos.map(v => v.toFixed(2)).join(', ')}</dd>
-          <dt>배치</dt><dd>{node.placeholder ? <span className="pill pill-todo">임시</span> : '1차 배치안'}</dd>
         </dl>
       </div>
 

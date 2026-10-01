@@ -51,14 +51,14 @@ export function Airframe({ angle = 28, onSurfaceClick }: Props) {
     const group = new THREE.Group();
     // 기체는 배경 역할: 선을 가늘고 옅게 → 부품이 한눈에 튀어나오게 (고스팅)
     // 디지털 도면 느낌: 면 발광은 최소, 선은 가산 합성 없이 또렷하게
-    const skinFill = fresnelMaterial(0x9aa6ac, 0.09);
-    const innerFill = fresnelMaterial(0x9aa6ac, 0.03);
+    const skinFill = fresnelMaterial(0x9aa6ac, 0.05);                    // 기체는 배경: 부품이 묻히지 않게 옅게
+    const innerFill = fresnelMaterial(0x9aa6ac, 0.02);
     skin.forEach(g => group.add(Object.assign(new THREE.Mesh(g, skinFill), { name: 'skin' })));
     inner.forEach(g => group.add(Object.assign(new THREE.Mesh(g, innerFill), { name: 'inner' })));
 
-    group.add(wireLines([...skin, ...inner], 0.03));                     // 3단계: 옅은 면 (질감)
-    const innerMat = lineMaterial(DRAFT_DIM, 0.8, 0.22, false);
-    const skinMat = lineMaterial(DRAFT, 1.0, 0.55, false);
+    group.add(wireLines([...skin, ...inner], 0.02));                     // 3단계: 옅은 면 (질감)
+    const innerMat = lineMaterial(DRAFT_DIM, 0.8, 0.12, false);
+    const skinMat = lineMaterial(DRAFT, 1.0, 0.32, false);
     group.add(edgeLines(inner, angle, innerMat));                        // 2단계: 가는 내부
     group.add(edgeLines(skin, angle, skinMat));                          // 1단계: 굵은 외피
     return { group, mats: [innerMat, skinMat], skin };

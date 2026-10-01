@@ -29,6 +29,28 @@ const PHRASE: Record<string, string> = {
 };
 const num = (s: string) => parseFloat(s.replace('−', '-'));
 
+/** 한 줄에서 가장 심각한 결과: cause(원인·0으로 떨어짐) > suspect(측정 이상) > affect(영향·값 변화) > ok(이상 없음) > 없음
+    트레이스 왼쪽 띠 색에 씀 — 어느 단계에서 문제가 드러났는지 스캔 중에도 보이게 */
+export type Severity = 'cause' | 'suspect' | 'affect' | 'ok' | null;
+export function severityOf(text: string, stateOf: (id: string) => ComponentState | undefined): Severity {
+  const rank: Record<string, number> = { 'hl-cause': 4, 'hl-suspect': 3, 'hl-affect': 2, 'hl-change': 2, 'hl-ok': 1 };
+  let best = 0;
+  for (const cls of classesOf(text, stateOf)) best = Math.max(best, rank[cls] ?? 0);
+  return best === 4 ? 'cause' : best === 3 ? 'suspect' : best === 2 ? 'affect' : best === 1 ? 'ok' : null;
+}
+
+function classesOf(text: string, stateOf: (id: string) => ComponentState | undefined): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(RE)) {
+    const [, phrase, change, delta, id] = m;
+    if (phrase) out.push(PHRASE[phrase]);
+    else if (change) { const [a, b] = change.split('→').map(num); out.push(b === 0 ? 'hl-cause' : a === b ? 'hl-num' : 'hl-change'); }
+    else if (delta) out.push('hl-change');
+    else if (id) { const st = stateOf(id); out.push(st === 'cause' ? 'hl-cause' : st === 'affect' ? 'hl-affect' : st === 'suspect' ? 'hl-suspect' : 'hl-id'); }
+  }
+  return out;
+}
+
 export function highlight(text: string, stateOf: (id: string) => ComponentState | undefined): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;

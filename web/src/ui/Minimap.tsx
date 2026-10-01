@@ -33,9 +33,11 @@ interface Props {
   stateOf: (id: string) => ViewState;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onHome: () => void;                 // ⌂: 줌 해제 + 처음 시점 (App 의 resetView)
+  zoomed: boolean;
 }
 
-export function Minimap({ nodes, stateOf, selectedId, onSelect }: Props) {
+export function Minimap({ nodes, stateOf, selectedId, onSelect, onHome, zoomed }: Props) {
   const drag = useDrag({ handle: '.drag-handle' });
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef({ nodes, stateOf, selectedId, onSelect });
@@ -197,7 +199,7 @@ export function Minimap({ nodes, stateOf, selectedId, onSelect }: Props) {
         <button onClick={() => minimap.zoom?.(1.35)} title="축소" aria-label="축소">{ICON.minus}</button>
         <button onClick={() => minimap.zoom?.(1 / 1.35)} title="확대" aria-label="확대">{ICON.plus}</button>
         <span className="sep" />
-        <button onClick={() => minimap.reset?.()} title="처음 시점으로" aria-label="처음 시점으로">{ICON.home}</button>
+        <button className={zoomed ? 'is-zoomed' : ''} onClick={onHome} title={zoomed ? '확대 해제 · 전체 뷰로' : '전체 뷰 (처음 시점)'} aria-label="전체 뷰">{ICON.home}</button>
       </div>
     </div>
   );

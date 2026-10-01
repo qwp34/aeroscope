@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import mappingJson from './data/mapping.json';
 import type { Mapping, MappingNode, ViewState } from './types';
@@ -22,9 +22,11 @@ const PLACE_MODE = new URLSearchParams(location.search).has('place');
 export default function App() {
   const { state: diag, run, chat, clear } = useDiagnosis();
   const popDrag = useDrag({ handle: '.detail-head' });        // 부품 상세 팝업은 제목줄을 잡고 끌기
+  const popRef = useRef<HTMLDivElement>(null);
   const [testId, setTestId] = useState(SCENARIOS[SCENARIOS.length - 1].testId);
   const [nodes, setNodes] = useState<MappingNode[]>(mapping.nodes);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  useEffect(() => { popRef.current?.scrollTo({ top: 0 }); }, [selectedId]);   // 다른 부품을 누르면 팝업 스크롤은 맨 위부터
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [depth, setDepth] = useState(0.4);
   const [hoverId, setHoverId] = useState<string | null>(null);       // 마우스 올린 부품 (툴팁)
@@ -38,7 +40,7 @@ export default function App() {
   const playScan = () => setScan(s => ({ key: s.key + 1, reached: new Set(), active: true }));
   const startRun = () => { playScan(); run(testId); };
 
-  /* 전체 뷰: 줌인 중이면 줌 해제(→ 처음 시점), 아니면 카메라를 처음 시점으로 */
+  /* 전체 뷰 (미니맵 ⌂): 줌인 중이면 줌 해제(→ 처음 시점), 아니면 카메라를 처음 시점으로 */
   const resetView = () => {
     setHoverId(null);
     if (zoomId) setZoomId(null);
@@ -99,13 +101,13 @@ export default function App() {
           <span className="brand-sub">최종조립 전력계통 통합시험 · AI 검사 Agent</span>
         </div>
         <div className="meta">
+          {diag.verdict && <span className={`verdict verdict-${diag.verdict.result}`}>{diag.verdict.text}</span>}
           <label className="test-pick" title={`가상 호기 번호 · 데이터 ${scenarioOf(testId).source}`}>
             <span>{AIRCRAFT_TYPE}</span>
             <select className="mono" value={testId} disabled={diag.running} onChange={e => changeTest(e.target.value)}>
               {SCENARIOS.map(s => <option key={s.testId} value={s.testId}>{s.label}</option>)}
             </select>
           </label>
-          {diag.verdict && <span className={`verdict verdict-${diag.verdict.result}`}>{diag.verdict.text}</span>}
           {PLACE_MODE && <span className="pill pill-todo">배치 모드</span>}
         </div>
         {!PLACE_MODE && (
@@ -135,20 +137,13 @@ export default function App() {
           <HoverTip node={hoverId ? nodes.find(n => n.id === hoverId) ?? null : null} state={hoverId ? getState(hoverId) : 'ok'} />
           {/* 부품 상세 팝업: 3D 화면 위 왼쪽에 떠 있음 (사이드바는 에이전트 트레이스만) */}
           {!PLACE_MODE && selectedId && nodes.find(n => n.id === selectedId) && (
-            <div className={`detail-pop${popDrag.dragging ? ' is-dragging' : ''}`} {...popDrag.props}>
+            <div ref={popRef} className={`detail-pop${popDrag.dragging ? ' is-dragging' : ''}`} {...popDrag.props}>
               {/* key = 부품 ID → 다른 부품을 누르면 카드가 새로 떠오름. 옮긴 위치는 유지 */}
               <PartDetail key={selectedId} node={nodes.find(n => n.id === selectedId)!} nodes={nodes} edges={mapping.edges} diag={diag} viewState={getState} onSelect={setSelectedId} />
             </div>
           )}
-          <button className={`view-reset${zoomId ? ' is-zoomed' : ''}`} onClick={resetView}
-            title={zoomId ? `${zoomId} 확대 해제 · 전체 뷰로 (배경 더블클릭도 가능)` : '처음 시점(전체 뷰)으로'} aria-label="전체 뷰">
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5" />
-            </svg>
-            전체 뷰
-          </button>
           <Minimap nodes={nodes} stateOf={getState} selectedId={PLACE_MODE ? placeId : selectedId}
-            onSelect={id => (PLACE_MODE ? setPlaceId(id) : setSelectedId(id))} />
+            onSelect={id => (PLACE_MODE ? setPlaceId(id) : setSelectedId(id))} onHome={resetView} zoomed={!!zoomId} />
           <div className="legend" aria-label="상태 범례">
             {LEGEND.map(s => (
               <span key={s}><i className={`badge badge-${s}`} aria-hidden>{STATE_ICON[s]}</i>{STATE_LABEL[s]}</span>
