@@ -53,7 +53,10 @@ export function DiagnosisPanel({ diag, scenario, nodes, onRetry, onMock }: Props
 
   return (
     <div className="panel-body">
-      <h2 className="panel-title">에이전트 실행{diag.mock && diag.steps.length > 0 && <span className="pill pill-todo mock-tag">목업</span>}</h2>
+      <h2 className="panel-title">에이전트 실행
+        {diag.mock && diag.steps.length > 0 && <span className="pill pill-todo mock-tag">목업</span>}
+        {diag.stopped && <span className="pill pill-cause mock-tag">중지됨</span>}
+      </h2>
       {diag.steps.length === 0 && !diag.error && <TestCard scenario={scenario} nodes={nodes} />}
       <ol className="trace">
         {diag.steps.map(s => {

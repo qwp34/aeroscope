@@ -21,7 +21,7 @@ const mapping = mappingJson as Mapping;
 const PLACE_MODE = new URLSearchParams(location.search).has('place');
 
 export default function App() {
-  const { state: diag, run, chat, clear } = useDiagnosis();
+  const { state: diag, run, stop, chat, clear } = useDiagnosis();
   const popDrag = useDrag({ handle: '.detail-head' });        // 부품 상세 팝업은 제목줄을 잡고 끌기
   const popRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLElement>(null);
@@ -34,9 +34,6 @@ export default function App() {
   const [hoverId, setHoverId] = useState<string | null>(null);       // 마우스 올린 부품 (툴팁)
   const [zoomId, setZoomId] = useState<string | null>(null);         // 더블클릭 줌인
   const [filter, setFilter] = useState<Set<ViewState> | null>(null); // 범례 필터 (켜진 상태들)
-  // 발표 모드: 화면 전체를 18% 키움 (프로젝터 뒷자리용). 새로고침해도 유지
-  const [present, setPresent] = useState(() => { try { return localStorage.getItem('aero.present') === '1'; } catch { return false; } });
-  useEffect(() => { try { localStorage.setItem('aero.present', present ? '1' : '0'); } catch { /* 저장 못 해도 동작엔 지장 없음 */ } }, [present]);
   const toggleFilter = (s: ViewState) => setFilter(f => {
     const n = new Set(f ?? []);
     if (n.has(s)) n.delete(s); else n.add(s);
@@ -51,6 +48,7 @@ export default function App() {
   const playScan = () => setScan(s => ({ key: s.key + 1, reached: new Set(), active: true }));
   const startRun = (mock = false) => { setFilter(null); playScan(); run(testId, mock); };
   const done = !diag.running && diag.steps.length > 0;
+  const stopRun = () => { stop(); setScan(s => ({ ...s, active: false })); };   // 스캔 애니메이션도 같이 멈춤
 
   /* 전체 뷰 (미니맵 ⌂): 줌인 중이면 줌 해제(→ 처음 시점), 아니면 카메라를 처음 시점으로 */
   const resetView = () => {
@@ -69,7 +67,7 @@ export default function App() {
     setScan(s => ({ ...s, active: false }));
   };
 
-  /* 단축키 (글자 입력 중엔 무시): Esc 선택·필터 해제 · Space 진단 실행 · R 전체 뷰 · 1~9 호기 선택 */
+  /* 단축키 (글자 입력 중엔 무시): Space 진단 실행 · Esc 선택·필터 해제 */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -77,9 +75,6 @@ export default function App() {
       if (e.key === 'Escape') { setSelectedId(null); setFilter(null); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space') { e.preventDefault(); if (!diag.running) startRun(); }
-      else if (e.key === 'r' || e.key === 'R' || e.key === 'ㄱ') resetView();
-      else if (e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') setPresent(p => !p);
-      else if (/^[1-9]$/.test(e.key)) { const sc = SCENARIOS[Number(e.key) - 1]; if (sc && !diag.running && sc.testId !== testId) changeTest(sc.testId); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -111,7 +106,7 @@ export default function App() {
   }, [placeId, depth]);
 
   return (
-    <div className={`app${present ? ' is-present' : ''}`}>
+    <div className="app">
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden>
@@ -124,12 +119,6 @@ export default function App() {
           <span className="brand-sub">최종조립 전력계통 통합시험 · AI 검사 Agent</span>
         </div>
         <div className="meta">
-          <button className={`icon-btn present-btn${present ? ' is-on' : ''}`} onClick={() => setPresent(p => !p)} aria-pressed={present}
-            title={present ? '발표 모드 끄기 (F)' : '발표 모드: 글자·UI 크게 (F)'} aria-label="발표 모드">
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <rect x="1.5" y="2.5" width="13" height="8.5" rx="1.2" /><path d="M8 11v2.5M5 14.5h6M5 8.5l2-2.5 1.5 1.5L11 5" />
-            </svg>
-          </button>
           {diag.verdict && <span className={`verdict verdict-${diag.verdict.result}`}>{diag.verdict.text}</span>}
           <label className="test-pick" title={`가상 호기 번호 · 데이터 ${scenarioOf(testId).source}`}>
             <span>{AIRCRAFT_TYPE}</span>
@@ -140,9 +129,11 @@ export default function App() {
           {PLACE_MODE && <span className="pill pill-todo">배치 모드</span>}
         </div>
         {!PLACE_MODE && (
-          <button className={`btn btn-primary${diag.running ? ' is-busy' : ''}`} disabled={diag.running} onClick={() => startRun()}>
-            {diag.running ? <><i className="spinner" aria-hidden /> 진단 중…</> : done ? '↻ 다시 실행' : '▶ 진단 실행'}
-          </button>
+          diag.running
+            ? <button className="btn btn-primary is-busy" onClick={stopRun} title="진단 중지">
+                <i className="spinner" aria-hidden /> 진단 중… <span className="stop-x">■ 중지</span>
+              </button>
+            : <button className="btn btn-primary" onClick={() => startRun()}>{done ? '↻ 다시 실행' : '▶ 진단 실행'}</button>
         )}
       </header>
 

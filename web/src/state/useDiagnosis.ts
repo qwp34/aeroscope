@@ -18,19 +18,23 @@ export interface DiagnosisState {
   chat: ChatLine[];                              // 챗봇 대화
   chatBusy: boolean;
   error: string | null;                          // 서버 연결 실패 등 (트레이스에 표시)
+  stopped: boolean;                              // 검사자가 중간에 중지함
   mock: boolean;                                 // 이번 실행이 목업인지 (서버 있는데 목업으로 돌릴 때 표시)
 }
 
 const initial: DiagnosisState = {
   running: false, steps: [], components: {}, propagation: null, verdict: null,
-  report: null, chat: [], chatBusy: false, error: null, mock: !HAS_SERVER, testId: '',
+  report: null, chat: [], chatBusy: false, error: null, mock: !HAS_SERVER, testId: '', stopped: false,
 };
 
-type Action = { type: 'reset'; mock: boolean; testId: string } | { type: 'clear' } | { type: 'event'; e: DiagnosisEvent } | { type: 'chat.user'; text: string } | { type: 'error'; message: string };
+type Action = { type: 'reset'; mock: boolean; testId: string } | { type: 'stop' } | { type: 'clear' } | { type: 'event'; e: DiagnosisEvent } | { type: 'chat.user'; text: string } | { type: 'error'; message: string };
 
 function reducer(s: DiagnosisState, a: Action): DiagnosisState {
   if (a.type === 'reset') return { ...initial, running: true, chat: s.chat, mock: a.mock, testId: a.testId };   // 대화는 유지
   if (a.type === 'error') return { ...s, running: false, chatBusy: false, error: a.message };
+  if (a.type === 'stop')                         // 사용자가 중지: 돌던 단계는 '중지됨'으로, 결과는 거기까지만
+    return { ...s, running: false, chatBusy: false, stopped: true,
+      steps: s.steps.map(st => st.status === 'running' ? { ...st, status: 'failed' as const, summary: '검사자가 중지함' } : st) };
   if (a.type === 'clear') return initial;
   if (a.type === 'chat.user') return { ...s, chat: [...s.chat, { role: 'user', text: a.text }], chatBusy: true };
   const e = a.e;
@@ -85,6 +89,12 @@ export function useDiagnosis() {
     cancelChat.current = sendChat(testRef.current, message, onEvent, onError);
   }, [onEvent]);
 
+  /** 진단 중지: 스트림(또는 목업 타이머)을 끊고 지금까지 결과는 남김 */
+  const stop = useCallback(() => {
+    cancel.current?.(); cancel.current = null;
+    dispatch({ type: 'stop' });
+  }, []);
+
   /** 기체를 바꿀 때: 진행 중인 진단 취소 + 화면 초기화 */
   const clear = useCallback(() => {
     cancel.current?.(); cancelChat.current?.();
@@ -92,5 +102,5 @@ export function useDiagnosis() {
     dispatch({ type: 'clear' });
   }, []);
 
-  return { state, run, chat, clear };
+  return { state, run, stop, chat, clear };
 }
