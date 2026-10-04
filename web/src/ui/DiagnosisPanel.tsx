@@ -48,7 +48,7 @@ export function DiagnosisPanel({ diag, scenario, nodes, onRetry, onMock }: Props
   const last = diag.steps[diag.steps.length - 1];
   // 새 단계가 뜨거나 상태가 바뀌면 트레이스 끝으로 따라 내려감 (진단 중에만 — 끝난 뒤 위로 올려 볼 때 방해 안 하게)
   useEffect(() => {
-    if (diag.running || diag.error) end.current?.scrollIntoView({ block: 'end' });   // 부드러움은 .panel 의 scroll-behavior
+    if (diag.running || diag.error || last?.status === 'done') end.current?.scrollIntoView({ block: 'end' });   // 부드러움은 .panel 의 scroll-behavior
   }, [diag.steps.length, last?.status, last?.summary, diag.running, diag.error]);
 
   return (

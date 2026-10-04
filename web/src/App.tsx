@@ -34,6 +34,9 @@ export default function App() {
   const [hoverId, setHoverId] = useState<string | null>(null);       // 마우스 올린 부품 (툴팁)
   const [zoomId, setZoomId] = useState<string | null>(null);         // 더블클릭 줌인
   const [filter, setFilter] = useState<Set<ViewState> | null>(null); // 범례 필터 (켜진 상태들)
+  // 발표 모드: 화면 전체를 18% 키움 (프로젝터 뒷자리용). 새로고침해도 유지
+  const [present, setPresent] = useState(() => { try { return localStorage.getItem('aero.present') === '1'; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem('aero.present', present ? '1' : '0'); } catch { /* 저장 못 해도 동작엔 지장 없음 */ } }, [present]);
   const toggleFilter = (s: ViewState) => setFilter(f => {
     const n = new Set(f ?? []);
     if (n.has(s)) n.delete(s); else n.add(s);
@@ -75,6 +78,7 @@ export default function App() {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Space') { e.preventDefault(); if (!diag.running) startRun(); }
       else if (e.key === 'r' || e.key === 'R' || e.key === 'ㄱ') resetView();
+      else if (e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') setPresent(p => !p);
       else if (/^[1-9]$/.test(e.key)) { const sc = SCENARIOS[Number(e.key) - 1]; if (sc && !diag.running && sc.testId !== testId) changeTest(sc.testId); }
     };
     window.addEventListener('keydown', onKey);
@@ -107,7 +111,7 @@ export default function App() {
   }, [placeId, depth]);
 
   return (
-    <div className="app">
+    <div className={`app${present ? ' is-present' : ''}`}>
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden>
@@ -120,6 +124,12 @@ export default function App() {
           <span className="brand-sub">최종조립 전력계통 통합시험 · AI 검사 Agent</span>
         </div>
         <div className="meta">
+          <button className={`icon-btn present-btn${present ? ' is-on' : ''}`} onClick={() => setPresent(p => !p)} aria-pressed={present}
+            title={present ? '발표 모드 끄기 (F)' : '발표 모드: 글자·UI 크게 (F)'} aria-label="발표 모드">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="1.5" y="2.5" width="13" height="8.5" rx="1.2" /><path d="M8 11v2.5M5 14.5h6M5 8.5l2-2.5 1.5 1.5L11 5" />
+            </svg>
+          </button>
           {diag.verdict && <span className={`verdict verdict-${diag.verdict.result}`}>{diag.verdict.text}</span>}
           <label className="test-pick" title={`가상 호기 번호 · 데이터 ${scenarioOf(testId).source}`}>
             <span>{AIRCRAFT_TYPE}</span>
