@@ -57,12 +57,6 @@ export default function App() {
   };
   useEffect(() => { setHoverId(null); }, [zoomId]);    // 카메라가 날아가면 커서 밑 부품이 바뀌므로 툴팁 정리
 
-  useEffect(() => {                                    // Esc = 선택 해제
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSelectedId(null); setFilter(null); } };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
   const changeTest = (id: string) => {                 // 기체 바꾸면 이전 판정·선택 지움
     clear();
     setTestId(id);
@@ -71,6 +65,21 @@ export default function App() {
     setFilter(null);
     setScan(s => ({ ...s, active: false }));
   };
+
+  /* 단축키 (글자 입력 중엔 무시): Esc 선택·필터 해제 · Space 진단 실행 · R 전체 뷰 · 1~9 호기 선택 */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (e.key === 'Escape') { setSelectedId(null); setFilter(null); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'Space') { e.preventDefault(); if (!diag.running) startRun(); }
+      else if (e.key === 'r' || e.key === 'R' || e.key === 'ㄱ') resetView();
+      else if (/^[1-9]$/.test(e.key)) { const sc = SCENARIOS[Number(e.key) - 1]; if (sc && !diag.running && sc.testId !== testId) changeTest(sc.testId); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   /* 화면에 보여줄 상태
      - 진단 전: 전부 '미점검'(회색)
