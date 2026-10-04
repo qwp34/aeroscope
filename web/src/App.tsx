@@ -8,6 +8,7 @@ import { useDiagnosis, stateOf } from './state/useDiagnosis';
 import { DiagnosisPanel } from './ui/DiagnosisPanel';
 import { PartDetail } from './ui/PartDetail';
 import { useDrag } from './ui/useDrag';
+import { ControlsHint } from './ui/ControlsHint';
 import { ChatBox } from './ui/ChatBox';
 import { PlacementPanel } from './ui/PlacementPanel';
 import { HoverTip } from './ui/HoverTip';
@@ -23,6 +24,7 @@ export default function App() {
   const { state: diag, run, chat, clear } = useDiagnosis();
   const popDrag = useDrag({ handle: '.detail-head' });        // 부품 상세 팝업은 제목줄을 잡고 끌기
   const popRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLElement>(null);
   const [testId, setTestId] = useState(SCENARIOS[SCENARIOS.length - 1].testId);
   const [nodes, setNodes] = useState<MappingNode[]>(mapping.nodes);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -38,7 +40,8 @@ export default function App() {
   const onReach = useCallback((id: string) => setScan(s => ({ ...s, reached: new Set(s.reached).add(id) })), []);
   const onScanDone = useCallback(() => setScan(s => ({ ...s, active: false })), []);
   const playScan = () => setScan(s => ({ key: s.key + 1, reached: new Set(), active: true }));
-  const startRun = () => { playScan(); run(testId); };
+  const startRun = (mock = false) => { playScan(); run(testId, mock); };
+  const done = !diag.running && diag.steps.length > 0;
 
   /* 전체 뷰 (미니맵 ⌂): 줌인 중이면 줌 해제(→ 처음 시점), 아니면 카메라를 처음 시점으로 */
   const resetView = () => {
@@ -111,14 +114,14 @@ export default function App() {
           {PLACE_MODE && <span className="pill pill-todo">배치 모드</span>}
         </div>
         {!PLACE_MODE && (
-          <button className="btn btn-primary" disabled={diag.running} onClick={startRun}>
-            {diag.running ? '진단 중…' : '▶ 진단 실행'}
+          <button className={`btn btn-primary${diag.running ? ' is-busy' : ''}`} disabled={diag.running} onClick={() => startRun()}>
+            {diag.running ? <><i className="spinner" aria-hidden /> 진단 중…</> : done ? '↻ 다시 실행' : '▶ 진단 실행'}
           </button>
         )}
       </header>
 
       <main className="main">
-        <section className="viewport">
+        <section className="viewport" ref={viewportRef}>
           <Viewer
             nodes={nodes}
             edges={mapping.edges}
@@ -135,9 +138,7 @@ export default function App() {
             onSurfaceClick={onSurfaceClick}
           />
           <HoverTip node={hoverId ? nodes.find(n => n.id === hoverId) ?? null : null} state={hoverId ? getState(hoverId) : 'ok'} />
-          <p className="ctrl-hint" aria-label="조작법">
-            <span><b>회전</b> 좌드래그</span><span><b>이동</b> 우드래그 · 방향키</span><span><b>확대</b> 휠</span><span><b>포커스</b> 부품 더블클릭</span>
-          </p>
+          <ControlsHint viewport={viewportRef} />
           {/* 부품 상세 팝업: 3D 화면 위 왼쪽에 떠 있음 (사이드바는 에이전트 트레이스만) */}
           {!PLACE_MODE && selectedId && nodes.find(n => n.id === selectedId) && (
             <div ref={popRef} className={`detail-pop${popDrag.dragging ? ' is-dragging' : ''}`} {...popDrag.props}>
@@ -159,7 +160,7 @@ export default function App() {
           <div className="panel">
             {PLACE_MODE
               ? <PlacementPanel mapping={mapping} nodes={nodes} activeId={placeId} setActiveId={setPlaceId} depth={depth} setDepth={setDepth} />
-              : <DiagnosisPanel diag={diag} />}
+              : <DiagnosisPanel diag={diag} onRetry={() => startRun()} onMock={() => startRun(true)} />}
           </div>
           {!PLACE_MODE && <ChatBox lines={diag.chat} busy={diag.chatBusy} ready={diag.steps.length > 0 && !diag.running} onSend={chat} />}
         </aside>

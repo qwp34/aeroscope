@@ -3,7 +3,7 @@ import type {
   AgentStepEvent, ComponentState, ComponentStateEvent, DiagnosisEvent,
   PropagationEvent, ReportDraftEvent, VerdictEvent,
 } from '../types';
-import { sendChat, startDiagnosis } from '../api/diagnose';
+import { HAS_SERVER, sendChat, startDiagnosis } from '../api/diagnose';
 
 export interface ChatLine { role: 'user' | 'assistant'; text: string }
 
@@ -16,17 +16,20 @@ export interface DiagnosisState {
   report: ReportDraftEvent | null;               // 검사성적서 초안 (마크다운)
   chat: ChatLine[];                              // 챗봇 대화
   chatBusy: boolean;
+  error: string | null;                          // 서버 연결 실패 등 (트레이스에 표시)
+  mock: boolean;                                 // 이번 실행이 목업인지 (서버 있는데 목업으로 돌릴 때 표시)
 }
 
 const initial: DiagnosisState = {
   running: false, steps: [], components: {}, propagation: null, verdict: null,
-  report: null, chat: [], chatBusy: false,
+  report: null, chat: [], chatBusy: false, error: null, mock: !HAS_SERVER,
 };
 
-type Action = { type: 'reset' } | { type: 'clear' } | { type: 'event'; e: DiagnosisEvent } | { type: 'chat.user'; text: string };
+type Action = { type: 'reset'; mock: boolean } | { type: 'clear' } | { type: 'event'; e: DiagnosisEvent } | { type: 'chat.user'; text: string } | { type: 'error'; message: string };
 
 function reducer(s: DiagnosisState, a: Action): DiagnosisState {
-  if (a.type === 'reset') return { ...initial, running: true, chat: s.chat };   // 대화는 유지
+  if (a.type === 'reset') return { ...initial, running: true, chat: s.chat, mock: a.mock };   // 대화는 유지
+  if (a.type === 'error') return { ...s, running: false, chatBusy: false, error: a.message };
   if (a.type === 'clear') return initial;
   if (a.type === 'chat.user') return { ...s, chat: [...s.chat, { role: 'user', text: a.text }], chatBusy: true };
   const e = a.e;
@@ -64,18 +67,21 @@ export function useDiagnosis() {
   const testRef = useRef<string>('');
   const onEvent = useCallback((e: DiagnosisEvent) => dispatch({ type: 'event', e }), []);
 
-  const run = useCallback((testId: string) => {
+  const onError = useCallback((message: string) => dispatch({ type: 'error', message }), []);
+
+  /** mock=true: 서버가 있어도 목업으로 (서버 장애 때 발표 이어 가기용) */
+  const run = useCallback((testId: string, mock = false) => {
     cancel.current?.();
     testRef.current = testId;
-    dispatch({ type: 'reset' });
-    cancel.current = startDiagnosis(testId, onEvent);
-  }, [onEvent]);
+    dispatch({ type: 'reset', mock: mock || !HAS_SERVER });
+    cancel.current = startDiagnosis(testId, onEvent, onError, mock);
+  }, [onEvent, onError]);
 
   /** 챗봇 질문 → chat.message 로 답이 옴 */
   const chat = useCallback((message: string) => {
     cancelChat.current?.();
     dispatch({ type: 'chat.user', text: message });
-    cancelChat.current = sendChat(testRef.current, message, onEvent);
+    cancelChat.current = sendChat(testRef.current, message, onEvent, onError);
   }, [onEvent]);
 
   /** 기체를 바꿀 때: 진행 중인 진단 취소 + 화면 초기화 */

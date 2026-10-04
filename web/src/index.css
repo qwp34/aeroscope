@@ -39,6 +39,9 @@ button { font: inherit; color: inherit; }
 .btn-primary { border-color: #f2f2f2; color: #141414; background: #f2f2f2; font-weight: 600; }
 .btn-primary:hover:not(:disabled) { background: #ffffff; border-color: #ffffff; }
 .btn-primary:disabled { background: #6a6a6a; border-color: #6a6a6a; color: #1b1b1b; opacity: 1; }
+.btn-primary.is-busy { background: #d8d8d8; border-color: #d8d8d8; color: #141414; display: inline-flex; align-items: center; gap: 7px; }
+.spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #14141433; border-top-color: #141414; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .verdict { font-size: 12px; font-weight: 700; letter-spacing: .02em; padding: 3px 9px; border-radius: 5px; }
 .verdict-fail { background: #ff5c5c22; color: var(--cause); }
@@ -65,7 +68,7 @@ button { font: inherit; color: inherit; }
 .disclaimer { position: absolute; left: 16px; bottom: 8px; margin: 0; font-size: 10.5px; color: var(--ink-3); pointer-events: none; }
 .loading { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 
-.panel { background: var(--surface); overflow-y: auto; min-height: 0; }
+.panel { background: var(--surface); overflow-y: auto; min-height: 0; scroll-behavior: smooth; }
 .panel-body { padding: 16px; display: grid; gap: 12px; align-content: start; }
 .panel-title { margin: 2px 0 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
 .section-label { margin: 6px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--ink-3); }
@@ -276,7 +279,31 @@ button { font: inherit; color: inherit; }
 @media (max-width: 1100px) { .detail-pop { width: min(340px, calc(100% - 24px)); } }
 .detail-foot { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); }
 
-/* ───────── 조작법 힌트 (3D 화면 왼쪽 위) ───────── */
-.ctrl-hint { position: absolute; top: 12px; left: 12px; z-index: 20; margin: 0; display: flex; gap: 12px; padding: 5px 10px; border-radius: 8px; border: 1px solid #ffffff12; background: rgba(20, 20, 20, .5); backdrop-filter: blur(8px); font-size: 11px; color: #9a9a9a; pointer-events: none; }
-.ctrl-hint b { font-weight: 600; color: #d0d0d0; margin-right: 3px; }
-@media (max-width: 1100px) { .ctrl-hint { display: none; } }
+/* ───────── 조작법 안내 (? 버튼과 일체형: 버튼 자리는 고정, 카드가 버튼을 감싸며 펼쳐짐) ───────── */
+.ctrl-help { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 1px solid #ffffff1f; background: rgba(20, 20, 20, .6); backdrop-filter: blur(8px); color: #cfcfcf; font-weight: 700; font-size: 14px; cursor: pointer; }
+.ctrl-help:hover, .ctrl-help.is-on { background: #f2f2f2; color: #141414; border-color: #f2f2f2; }
+.viewport > .ctrl-help { position: absolute; top: 12px; left: 12px; z-index: 26; }
+.ctrl-toast { position: absolute; top: 1px; left: 1px; z-index: 27; min-width: 300px; padding: 10px 12px 12px 10px; border-radius: 12px; border: 1px solid #ffffff2a; background: rgba(24, 24, 24, .82); backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); animation: toast-in .25s ease-out; transform-origin: 16px 16px; }
+.ctrl-toast.is-intro { animation: toast-in .25s ease-out, toast-pulse 1.6s ease-in-out .4s 3; }   /* 처음엔 3번 은은하게 깜빡임 */
+.ctrl-toast-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }          /* ? 버튼이 카드 안에서 원래 자리(12,12)에 그대로 */
+.ctrl-toast-title { flex: 1; font-size: 13px; font-weight: 700; color: var(--ink); }
+.ctrl-toast-head .icon-btn { width: 26px; height: 26px; font-size: 11px; }
+.ctrl-toast dl { margin: 0 0 0 2px; display: grid; gap: 7px; }
+.ctrl-toast dl > div { display: flex; gap: 12px; align-items: flex-start; font-size: 12.5px; }
+.ctrl-toast dt { flex: none; width: 54px; padding: 3px 0; text-align: center; border-radius: 6px; background: #f2f2f2; color: #141414; font-size: 11px; font-weight: 700; }   /* 라벨 폭 고정 → 설명 시작점 일직선 */
+.ctrl-toast dd { margin: 0; display: flex; flex-direction: column; gap: 4px; color: var(--ink-2); padding-top: 2px; }
+.ctrl-toast .way { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.ctrl-toast .ic { flex: none; }
+.ctrl-toast .ic-line { fill: none; stroke: #8f8f8f; stroke-width: 1.6; stroke-linejoin: round; }
+.ctrl-toast .ic-fill { fill: #f2f2f2; stroke: none; }
+@keyframes toast-in { from { opacity: 0; transform: scale(.92); } }
+@keyframes toast-pulse { 0%, 100% { border-color: #ffffff2a; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); } 50% { border-color: #ffffff80; box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 4px rgba(255, 255, 255, .08); } }
+@media (max-width: 1100px) { .ctrl-toast { min-width: 0; width: calc(100% - 14px); } }
+
+/* ───────── 서버 연결 실패 ───────── */
+.trace-error { padding: 12px 14px; border-radius: 10px; border: 1px solid #ff5c5c66; background: #ff5c5c12; animation: rise .25s ease-out; }
+.trace-error-title { margin: 0 0 4px; font-weight: 700; color: var(--cause); }
+.trace-error .small { margin: 0 0 10px; color: var(--ink-2); }
+.trace-error-btns { display: flex; gap: 8px; }
+.trace-error-btns .btn { flex: 1; }
+.mock-tag { margin-left: 8px; vertical-align: middle; font-size: 10px; }
