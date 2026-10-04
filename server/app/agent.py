@@ -138,13 +138,38 @@ def check_semantics(md: str, dg: Diagnosis, extra_ok: tuple = ()) -> list[str]:
     for c in dg.cause:
         if c not in md:
             bad.append(f'원인 {c} 누락')
-    if not dg.suspect and re.search(r'측정\s*이상(?!\s*(아님|없음|은 없|이 없))', md):
+    if not dg.suspect and any(re.search(r'측정\s*이상', l) and not re.search(r'측정\s*이상\W*(아님|없|은 없|이 없|해당\s*없|N/?A)', l)
+                              for l in md.splitlines()):
         bad.append('측정 이상 섹션')
     if not dg.affected:
         for m in re.finditer(r'영향\s*부품[^\n]*(?:\n(?!\s*(?:#|\*\*))[^\n]*)?', md):
             if not re.search(r'없|해당\s*없|N/?A|-\s*$', m.group(0)):
                 bad.append('영향 부품 섹션'); break
     return bad
+
+
+EMPTY = re.compile(r'해당\s*(사항\s*)?없|^\W*(없음|없습니다|아님|N/?A|-)\W*$|:\s*(없음|아님|N/?A|-)(\s|$|—)')
+OPTIONAL_SEC = re.compile(r'^\s*(#+|\*\*|-)?\s*\**\s*(측정\s*이상|영향\s*부품|점검\s*순서)')
+
+
+def tidy_sections(md: str) -> str:
+    """HCX가 '해당 없음'으로 채운 선택 섹션과 내부 표기(구분불가 (true))를 지운다 — 형식 문제로 거부하지 않도록."""
+    lines, out, skip = md.splitlines(), [], False
+    for i, l in enumerate(lines):
+        if skip:
+            skip = False
+            continue
+        if re.search(r'구분\s*불가\s*\(?\s*(true|false)\s*\)?', l, re.I) and OPTIONAL_SEC.match(l):
+            continue
+        if OPTIONAL_SEC.match(l):
+            if EMPTY.search(l):
+                continue
+            nxt = lines[i + 1] if i + 1 < len(lines) else ''
+            if re.fullmatch(r'\s*#+[^:]*', l) and nxt.strip() and EMPTY.search(nxt) and not nxt.lstrip().startswith('#'):
+                skip = True
+                continue
+        out.append(l)
+    return '\n'.join(out)
 
 
 def _fix_header(md: str, no: str, label: str | None = None) -> str:
@@ -217,7 +242,7 @@ def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit, label: str | None = N
     allowed = results_text + f' {no} {date.today().isoformat()} {test_id} {label} 240 25'
     if not final:
         return report_markdown(dg, test_id, no, label), 'HCX 응답 없음 → 템플릿'
-    final = ensure_verdict(_fix_header(final, no, label), dg)
+    final = tidy_sections(ensure_verdict(_fix_header(final, no, label), dg))
     run_agent.last_draft = final
     bad = validate_report(final, allowed)
     if bad:
