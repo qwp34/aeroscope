@@ -41,7 +41,7 @@ SYSTEM = """너는 전투기 최종조립 라인의 비상전원계통 통합시
 ## 영향 부품 (해당 시) — 부품 자체 결함 근거 없음, 원인 조치 후 재시험
 ## 측정 이상 (해당 시) — 제품 판정 보류, 계측 채널 확인
 ## 점검 순서 (구분불가가 true일 때만)
-## 조치 (번호 목록)
+## 조치 (번호 목록 — recommend_inspection 결과의 점검순서와 재시험만. 그 외 작업을 추가하지 않는다)
 """
 
 
@@ -123,6 +123,8 @@ def _fix_header(md: str, no: str, label: str | None = None) -> str:
     lines = md.strip().splitlines()
     i = next((k for k, l in enumerate(lines) if l.startswith('#')), None)
     body = lines[i + 1:] if i is not None else lines
+    while body and (not body[0].strip() or '검사성적서' in body[0] or body[0].strip().strip('-') == ''):
+        body = body[1:]                                   # HCX가 덧붙인 중복 제목·구분선 제거
     head = [f'# 통합시험 검사성적서 {no}']
     if label and not any('기체' in l for l in body[:3]):
         head.append(f'- 기체: **{label}** · 시험: 비상전원계통 통합시험')
@@ -137,11 +139,23 @@ def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit, label: str | None = N
     sysmsg = SYSTEM.replace('{report_no}', no).replace('{label}', label).replace('{verdict}', '(합격/불합격/판정 보류 중 도구 결과의 판정)')
     msgs = [{'role': 'system', 'content': sysmsg},
             {'role': 'user', 'content': f'기체 {label} 비상전원계통 통합시험 데이터를 판정하고 검사성적서를 작성해줘. 발행일 {date.today().isoformat()}.'}]
-    called, results_text, final = [], '', ''
+    called, results_text, final, final_retry = [], '', '', False
     for _ in range(10):
         m = hcx.chat(msgs, TOOLS)
         calls = m.get('toolCalls') or []
         if not calls:
+            missing = [t for t in CORE if t not in called]
+            if missing and not final_retry:
+                final_retry = True                        # 건너뛴 도구 결과를 넣어 주고 한 번 더 작성시킴
+                fake = [{'id': f'auto_{t}', 'type': 'function', 'function': {'name': t, 'arguments': {}}} for t in missing]
+                msgs.append({'role': 'assistant', 'content': '', 'toolCalls': fake})
+                for t in missing:
+                    called.append(t)
+                    emit(t, '(자동 보완)')
+                    txt = json.dumps(tool_result(dg, t), ensure_ascii=False)
+                    results_text += txt + '\n'
+                    msgs.append({'role': 'tool', 'toolCallId': f'auto_{t}', 'content': txt})
+                continue
             final = (m.get('content') or '').strip()
             break
         msgs.append({'role': 'assistant', 'content': m.get('content') or '', 'toolCalls': calls})
