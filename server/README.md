@@ -22,6 +22,7 @@ uvicorn app.main:app --port 8000            # API
 | `AEROSCOPE_SPEED` | `1.0` | 화면 연출용 이벤트 간격 배속. `0`이면 즉시 |
 | `HCX_API_KEY` | — | CLOVA Studio 키. **`server/.env`에 넣기 (git 제외)**. 없으면 LLM 없이 결정론 경로 |
 | `HCX_MODEL` | `HCX-005` | Function calling 지원 모델 |
+| `HCX_TIMEOUT` | `25` | HCX 호출 1회 제한(초). 넘으면 템플릿 성적서로 폴백 |
 
 HCX 연결 점검: `python scripts/hcx_check.py A-017` → 실제 HCX가 도구를 호출하고 성적서를 쓰는 과정을 출력
 
@@ -30,7 +31,7 @@ HCX 연결 점검: `python scripts/hcx_check.py A-017` → 실제 HCX가 도구�
 | | |
 |---|---|
 | `GET /api/tests` | 시험 목록 `[{id, file}]` (정답 라벨 없음). `A-017` = CB280 개방 데모 시나리오 |
-| `POST /api/tests/{id}/diagnose` | SSE: `agent.step` → `component.state` → `propagation` → `report.draft` → `verdict` → `run.complete` |
+| `POST /api/tests/{id}/diagnose` | body(선택) `{"label":"KF-21 17호기"}` → 성적서 기체 표기. SSE: `agent.step` → `component.state` → `propagation` → `report.draft` → `verdict` → `run.complete` |
 
 ### 계약 확장안 (프론트 합의 필요 · 서버는 구현 완료)
 
@@ -53,6 +54,8 @@ HCX 연결 점검: `python scripts/hcx_check.py A-017` → 실제 HCX가 도구�
 
 - HCX가 Function calling으로 도구를 **스스로 골라 호출** → 호출할 때마다 화면 트레이스에 표시
 - **판정은 진단 엔진 결과만 사용**. HCX는 호출 순서 판단·성적서 서술·되묻기 응답 반영·질의응답 담당
+- HCX 대기 중 5초마다 `{"type":"agent.heartbeat"}` 전송 (프론트 20초 무응답 타이머 방지, 화면 처리 불필요)
+- 성적서 **사실 검증**: 판정어 일치, 도구 결과에 없는 부품 언급 금지, 원인 부품 누락 금지, 없는 `측정 이상`/`영향 부품` 섹션 금지
 - 성적서의 **모든 숫자를 도구 결과와 자동 대조** — 없는 숫자가 하나라도 있으면 템플릿 성적서로 교체 (트레이스에 `수치 검증 실패` 표시)
 - HCX가 도구를 건너뛰면 `(자동 보완)`, HCX 장애 시 엔진이 직접 진행 → 시연 중 끊기지 않음
 

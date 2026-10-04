@@ -16,11 +16,11 @@ class HCXError(RuntimeError):
 
 
 class HCX:
-    def __init__(self, api_key: str | None = None, model: str | None = None, base_url: str | None = None, timeout=60):
+    def __init__(self, api_key: str | None = None, model: str | None = None, base_url: str | None = None, timeout: float | None = None):
         self.key = api_key or os.environ.get('HCX_API_KEY')
         self.model = model or os.environ.get('HCX_MODEL', 'HCX-005')
         self.base = (base_url or os.environ.get('HCX_BASE_URL') or BASE).rstrip('/')
-        self.timeout = timeout
+        self.timeout = timeout or float(os.environ.get('HCX_TIMEOUT', '25'))   # 초과 시 템플릿으로 폴백
 
     @property
     def enabled(self) -> bool:

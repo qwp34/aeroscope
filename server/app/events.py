@@ -34,10 +34,10 @@ def _evidence(dg: Diagnosis, comp: str) -> list[dict]:
     return ev
 
 
-def report_markdown(dg: Diagnosis, test_id: str, report_no: str) -> str:
+def report_markdown(dg: Diagnosis, test_id: str, report_no: str, label: str | None = None) -> str:
     V = {'pass': '합격', 'fail': '불합격', 'hold': '판정 보류 (측정 확인 필요)'}[dg.verdict]
     L = [f'# 통합시험 검사성적서 {report_no}', '',
-         f'- 기체: **{test_id}** · 시험: 비상전원계통 통합시험 · 시험 데이터 `{dg.file_id}`',
+         f'- 기체: **{label or test_id}** · 시험: 비상전원계통 통합시험 · 시험 데이터 `{dg.file_id}`',
          f'- 발행일: {date.today().isoformat()} · 작성: AeroScope 검사 Agent (검사자 승인 전 초안)', '',
          f'## 종합 판정: {V}', '']
     if dg.verdict == 'pass':
@@ -155,13 +155,13 @@ CORE = ['load_test_data', 'detect_anomaly', 'isolate_fault', 'propagate_effect',
         'check_sensor_consistency', 'recommend_inspection']
 
 
-def build_events(dg: Diagnosis, test_id: str, timings: dict | None = None) -> list[tuple[int, dict]]:
+def build_events(dg: Diagnosis, test_id: str, timings: dict | None = None, label: str | None = None) -> list[tuple[int, dict]]:
     """LLM 없이 고정 순서로 진행하는 결정론 경로 (키 없음·HCX 장애 시 폴백)."""
     ev: list[tuple[int, dict]] = []
     for i, t in enumerate(CORE, 1):
         ev += tool_events(dg, t, i)
     no = report_no(test_id)
     ev += [(200, _step(7, 'generate_report', 'running')),
-           (900, {'type': 'report.draft', 'report_no': no, 'markdown': report_markdown(dg, test_id, no)}),
+           (900, {'type': 'report.draft', 'report_no': no, 'markdown': report_markdown(dg, test_id, no, label)}),
            (100, _step(7, 'generate_report', 'done', f'{no} 초안 (템플릿)', dg.timings.get('report', 20)))]
     return ev + closing_events(dg)
