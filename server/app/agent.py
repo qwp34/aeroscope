@@ -30,7 +30,7 @@ SYSTEM = """너는 전투기 최종조립 라인의 비상전원계통 통합시
 # 통합시험 검사성적서 {report_no}
 - 기체: {label} · 시험: 비상전원계통 통합시험
 
-## 종합 판정: {verdict}
+## 종합 판정: (합격/불합격/판정 보류 중 하나 — 반드시 쓴다)
 
 ## 판정 근거
 - 이상 발생 시각 (초)
@@ -143,6 +143,15 @@ def _fix_header(md: str, no: str, label: str | None = None) -> str:
     if label and not any('기체' in l for l in body[:3]):
         head.append(f'- 기체: **{label}** · 시험: 비상전원계통 통합시험')
     return '\n'.join(head + body)
+
+
+def ensure_verdict(md: str, dg: Diagnosis) -> str:
+    """HCX가 종합 판정 줄을 빼먹으면 엔진 판정으로 넣는다 (판정은 원래 엔진 몫). 틀리게 쓴 경우는 검증에서 거부."""
+    if re.search(r'종합\s*판정', md):
+        return md
+    lines = md.splitlines()
+    at = next((i + 1 for i, l in enumerate(lines[:3]) if '기체' in l), 1)
+    return '\n'.join(lines[:at] + ['', f'## 종합 판정: {VERDICT_KO[dg.verdict]}', ''] + lines[at:])
 
 
 def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit, label: str | None = None) -> tuple[str, str]:
