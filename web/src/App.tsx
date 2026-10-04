@@ -87,10 +87,10 @@ export default function App() {
   const started = diag.running || diag.steps.length > 0;
   const getState = useCallback((id: string): ViewState => {
     if (!started) return 'pending';
-    if (scan.active && !scan.reached.has(id)) return 'pending';
+    if ((scan.active || diag.stopped) && !scan.reached.has(id)) return 'pending';   // 스캔 중이거나 중지됐으면 안 닿은 부품은 미점검
     return stateOf(diag, id);
   }, [diag, scan, started]);
-  const shownPropagation = diag.propagation && scan.active && !scan.reached.has(diag.propagation.cause)
+  const shownPropagation = diag.propagation && (scan.active || diag.stopped) && !scan.reached.has(diag.propagation.cause)
     ? null : diag.propagation;
 
   /* 배치 모드: 표면 클릭 지점에서 시선 방향으로 depth 만큼 들어간 곳에 부품 이동 */

@@ -150,7 +150,7 @@ export function ScanSweep({ plan, onReach, onDone }: Props) {
 
   useFrame(({ camera }, dt) => {
     if (finished.current) return;
-    t.current += dt;
+    t.current += Math.min(dt, 0.1);                       // 프레임이 한 번 크게 밀려도(탭 전환·초기 컴파일) 스캔이 순간이동하지 않게
     const now = t.current;
     built.uNow.value = now;
 
