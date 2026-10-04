@@ -79,7 +79,7 @@ def _ask_event(dg: Diagnosis) -> tuple[dict, dict]:
     a, b = dg.cause[0], dg.cause[1]
     first = INSPECT_FIRST.get(tuple(dg.cause), [a])[0]
     ask = {'type': 'agent.ask', 'ask_id': uuid.uuid4().hex[:8], 'check': a, 'candidates': dg.cause,
-           'question': f'{a}({NAMES[a]})와 {b}({NAMES[b]})는 센서 반응이 같아 구분할 수 없습니다. 먼저 {a} 점검({first}) 결과를 알려 주세요.',
+           'question': f'{a}({NAMES[a]})와 {b}({NAMES[b]})는 센서 반응이 같아 구분할 수 없습니다. 먼저 {a} 점검({first}) 결과를 알려 주세요. (예: "{a} 정상이야")',
            'options': [{'value': 'ok', 'label': f'{a} 정상'}, {'value': 'fault', 'label': f'{a} 이상'}]}
     return ask, {'ask_id': ask['ask_id'], 'check': a, 'other': b}
 
@@ -183,9 +183,7 @@ async def run(test_id: str, agent: str = 'auto', body: DiagnoseReq | None = None
         if dg.ambiguous:
             ask, meta = _ask_event(dg)
             sess['ask'] = meta
-            yield (300, ask)
-            yield (100, {'type': 'chat.message', 'role': 'assistant', 'text': ask['question'] + ' (예: "' + meta['check'] + ' 정상이야")',
-                         'ask_id': ask['ask_id']})
+            yield (300, ask)          # 프론트가 agent.ask를 챗 말풍선으로 표시 (chat.message 중복 전송 안 함)
         for x in closing_events(dg):
             yield x
     return sse(events())

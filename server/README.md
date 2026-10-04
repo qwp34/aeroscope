@@ -41,7 +41,7 @@ HCX 연결 점검: `python scripts/hcx_check.py A-017` → 실제 HCX가 도구�
  "question":"EY275(냉각 송풍기 릴레이)와 FAN416(냉각 송풍기)는 센서 반응이 같아 구분할 수 없습니다. 먼저 EY275 점검(...) 결과를 알려 주세요.",
  "options":[{"value":"ok","label":"EY275 정상"},{"value":"fault","label":"EY275 이상"}]}
 ```
-같은 질문이 `chat.message`로도 옴 → 프론트 수정 없이 챗봇 창에 표시됨.
+프론트는 `agent.ask.question`을 챗 말풍선으로 표시 (질문에 답 예시 포함).
 답하는 방법 두 가지 (결과 동일):
 - 버튼: `POST /api/tests/{id}/answer` body `{"ask_id":"a1b2c3d4","value":"ok"}`
 - 챗봇: `POST /api/tests/{id}/chat` body `{"message":"EY275 정상이야"}` — 서버가 답으로 인식하면 재판정
