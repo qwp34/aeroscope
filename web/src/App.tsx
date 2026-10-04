@@ -33,6 +33,12 @@ export default function App() {
   const [depth, setDepth] = useState(0.4);
   const [hoverId, setHoverId] = useState<string | null>(null);       // 마우스 올린 부품 (툴팁)
   const [zoomId, setZoomId] = useState<string | null>(null);         // 더블클릭 줌인
+  const [filter, setFilter] = useState<Set<ViewState> | null>(null); // 범례 필터 (켜진 상태들)
+  const toggleFilter = (s: ViewState) => setFilter(f => {
+    const n = new Set(f ?? []);
+    if (n.has(s)) n.delete(s); else n.add(s);
+    return n.size ? n : null;
+  });
   const [scan, setScan] = useState({ key: 0, reached: new Set<string>(), active: false });   // 점검 스캔 진행
 
   /* 점검 스캔: 경로는 배치가 바뀔 때만 다시 짬 */
@@ -40,7 +46,7 @@ export default function App() {
   const onReach = useCallback((id: string) => setScan(s => ({ ...s, reached: new Set(s.reached).add(id) })), []);
   const onScanDone = useCallback(() => setScan(s => ({ ...s, active: false })), []);
   const playScan = () => setScan(s => ({ key: s.key + 1, reached: new Set(), active: true }));
-  const startRun = (mock = false) => { playScan(); run(testId, mock); };
+  const startRun = (mock = false) => { setFilter(null); playScan(); run(testId, mock); };
   const done = !diag.running && diag.steps.length > 0;
 
   /* 전체 뷰 (미니맵 ⌂): 줌인 중이면 줌 해제(→ 처음 시점), 아니면 카메라를 처음 시점으로 */
@@ -52,7 +58,7 @@ export default function App() {
   useEffect(() => { setHoverId(null); }, [zoomId]);    // 카메라가 날아가면 커서 밑 부품이 바뀌므로 툴팁 정리
 
   useEffect(() => {                                    // Esc = 선택 해제
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelectedId(null); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSelectedId(null); setFilter(null); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
@@ -62,6 +68,7 @@ export default function App() {
     setTestId(id);
     setSelectedId(null);
     setZoomId(null);
+    setFilter(null);
     setScan(s => ({ ...s, active: false }));
   };
 
@@ -128,12 +135,13 @@ export default function App() {
             stateOf={getState}
             propagation={shownPropagation}
             selectedId={PLACE_MODE ? placeId : selectedId}
-            onSelect={id => (PLACE_MODE ? id && setPlaceId(id) : setSelectedId(id))}
+            onSelect={id => { if (PLACE_MODE) { if (id) setPlaceId(id); } else { setSelectedId(id); if (id === null) setFilter(null); } }}   // 빈 곳 클릭 = 선택·필터 해제
             hoverId={hoverId}
             onHover={setHoverId}
             zoomId={zoomId}
             onZoom={setZoomId}
             dimOthers={!PLACE_MODE}
+            filter={filter}
             scan={scan.active ? { key: scan.key, plan, reached: scan.reached, onReach, onDone: onScanDone } : null}
             onSurfaceClick={onSurfaceClick}
           />
@@ -147,10 +155,14 @@ export default function App() {
             </div>
           )}
           <Minimap nodes={nodes} stateOf={getState} selectedId={PLACE_MODE ? placeId : selectedId}
-            onSelect={id => (PLACE_MODE ? setPlaceId(id) : setSelectedId(id))} onHome={resetView} zoomed={!!zoomId} />
-          <div className="legend" aria-label="상태 범례">
+            onSelect={id => (PLACE_MODE ? setPlaceId(id) : setSelectedId(id))} onHome={resetView} zoomed={!!zoomId} filter={filter} />
+          {/* 범례 = 필터 버튼: 진단이 끝난 뒤 누르면 그 상태의 부품만 또렷하게 (여러 개 토글, Esc·빈 곳 클릭으로 해제) */}
+          <div className={`legend${filter ? ' is-filtering' : ''}`} aria-label="상태 범례 (클릭하면 그 상태만 보기)">
             {LEGEND.map(s => (
-              <span key={s}><i className={`badge badge-${s}`} aria-hidden>{STATE_ICON[s]}</i>{STATE_LABEL[s]}</span>
+              <button key={s} type="button" className={`legend-chip${filter?.has(s) ? ' is-on' : ''}`} disabled={!done}
+                onClick={() => toggleFilter(s)} aria-pressed={!!filter?.has(s)} title={done ? `${STATE_LABEL[s]} 부품만 보기` : '진단이 끝나면 상태별로 걸러 볼 수 있습니다'}>
+                <i className={`badge badge-${s}`} aria-hidden>{STATE_ICON[s]}</i>{STATE_LABEL[s]}
+              </button>
             ))}
           </div>
           <p className="disclaimer">부품 배치와 형상은 가상 매핑 · 기체: "KF-21A Boramae Fighter Jet" by Muhamad Mirza Arrafi, CC BY 4.0</p>
@@ -160,7 +172,7 @@ export default function App() {
           <div className="panel">
             {PLACE_MODE
               ? <PlacementPanel mapping={mapping} nodes={nodes} activeId={placeId} setActiveId={setPlaceId} depth={depth} setDepth={setDepth} />
-              : <DiagnosisPanel diag={diag} onRetry={() => startRun()} onMock={() => startRun(true)} />}
+              : <DiagnosisPanel diag={diag} scenario={scenarioOf(testId)} nodes={nodes} onRetry={() => startRun()} onMock={() => startRun(true)} />}
           </div>
           {!PLACE_MODE && <ChatBox lines={diag.chat} busy={diag.chatBusy} ready={diag.steps.length > 0 && !diag.running} onSend={chat} />}
         </aside>

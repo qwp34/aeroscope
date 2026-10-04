@@ -35,13 +35,14 @@ interface Props {
   onSelect: (id: string) => void;
   onHome: () => void;                 // ⌂: 줌 해제 + 처음 시점 (App 의 resetView)
   zoomed: boolean;
+  filter?: Set<ViewState> | null;     // 범례 필터: 이 상태가 아닌 점은 흐리게
 }
 
-export function Minimap({ nodes, stateOf, selectedId, onSelect, onHome, zoomed }: Props) {
+export function Minimap({ nodes, stateOf, selectedId, onSelect, onHome, zoomed, filter = null }: Props) {
   const drag = useDrag({ handle: '.drag-handle' });
   const canvas = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ nodes, stateOf, selectedId, onSelect });
-  useEffect(() => { live.current = { nodes, stateOf, selectedId, onSelect }; });
+  const live = useRef({ nodes, stateOf, selectedId, onSelect, filter });
+  useEffect(() => { live.current = { nodes, stateOf, selectedId, onSelect, filter }; });
 
   useEffect(() => {
     const cv = canvas.current;
@@ -95,7 +96,7 @@ export function Minimap({ nodes, stateOf, selectedId, onSelect, onHome, zoomed }
     let raf = 0;
     const frame = () => {
       raf = requestAnimationFrame(frame);
-      const { nodes: ns, stateOf: st, selectedId: sel } = live.current;
+      const { nodes: ns, stateOf: st, selectedId: sel, filter: ft } = live.current;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       if (!minimap.silhouette) return;
@@ -106,11 +107,13 @@ export function Minimap({ nodes, stateOf, selectedId, onSelect, onHome, zoomed }
         const [x, y] = toScreen(n.pos[0], n.pos[2]);
         const s = st(n.id);
         const lit = s === 'cause' || s === 'affect' || s === 'suspect';
+        ctx.globalAlpha = ft && !ft.has(s) && n.id !== sel ? 0.22 : 1;      // 범례 필터 밖이면 흐리게
         if (lit) { ctx.fillStyle = STATE_HEX[s] + '40'; ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill(); }
         ctx.fillStyle = STATE_HEX[s];
         ctx.beginPath(); ctx.arc(x, y, n.kind === 'sensor' ? 1.6 : 2.6, 0, Math.PI * 2); ctx.fill();
         if (n.id === sel) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.stroke(); }
       }
+      ctx.globalAlpha = 1;
 
       // 지금 화면에 보이는 영역: 보이는 폭(가로 W·세로 H)을 바라보는 방향에 맞춰 돌린 뒤, 그걸 감싸는 반듯한 사각형
       const { x: hx, y: hz } = minimap.heading;                 // 바라보는 방향 (x, z)

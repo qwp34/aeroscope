@@ -22,6 +22,7 @@ interface Props {
   zoomId: string | null;                                  // 줌인한 부품 (null = 전체 뷰)
   onZoom: (id: string | null) => void;
   dimOthers?: boolean;
+  filter?: Set<ViewState> | null;                         // 범례 필터
   scan?: { key: number; plan: ScanPlan; reached: Set<string>; onReach: (id: string) => void; onDone: () => void } | null;
   onSurfaceClick?: (e: ThreeEvent<MouseEvent>) => void;
 }
@@ -52,7 +53,7 @@ function KeyPan() {
   return null;
 }
 
-export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelect, hoverId, onHover, zoomId, onZoom, dimOthers, scan, onSurfaceClick }: Props) {
+export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelect, hoverId, onHover, zoomId, onZoom, dimOthers, filter, scan, onSurfaceClick }: Props) {
   const zoomNode = zoomId ? nodes.find(n => n.id === zoomId) ?? null : null;
   return (
     <Canvas
@@ -67,7 +68,7 @@ export function Viewer({ nodes, edges, stateOf, propagation, selectedId, onSelec
         <Airframe onSurfaceClick={onSurfaceClick} />
         <Wires nodes={nodes} edges={edges} propagation={propagation} />
         {scan && <ScanSweep key={scan.key} plan={scan.plan} onReach={scan.onReach} onDone={scan.onDone} />}
-        <Parts nodes={nodes} stateOf={stateOf} selectedId={selectedId} hoverId={hoverId} scanned={scan?.reached ?? null} dimOthers={dimOthers}
+        <Parts nodes={nodes} stateOf={stateOf} selectedId={selectedId} hoverId={hoverId} scanned={scan?.reached ?? null} dimOthers={dimOthers} filter={filter}
           onSelect={onSelect} onHover={onHover} onZoom={id => { onSelect(id); onZoom(id); }} />
       </Suspense>
       {/* zoomToCursor: 휠 확대·축소가 화면 가운데(기체 앞머리)가 아니라 마우스 커서 쪽으로 들어감 */}

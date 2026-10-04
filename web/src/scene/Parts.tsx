@@ -23,6 +23,7 @@ interface PartProps {
   state: ViewState;
   selected: boolean;
   ghost: boolean;                                        // true = 검수 대상 아님 → 뒤로 물러남
+  ghostLevel?: number;                                   // 물러나는 정도 (범례 필터 땐 더 깊게)
   hovered: boolean;
   hit: boolean;                                          // 점검 스캔이 방금 이 부품에 닿음
   onSelect: (id: string) => void;
@@ -30,7 +31,7 @@ interface PartProps {
   onHover?: (id: string | null) => void;
 }
 
-function Part({ node, state, selected, ghost, hovered, hit, onSelect, onZoom, onHover }: PartProps) {
+function Part({ node, state, selected, ghost, ghostLevel = GHOST, hovered, hit, onSelect, onZoom, onHover }: PartProps) {
   const flash = useRef(0);                               // 스캔이 지나갈 때 하얗게 번쩍 (1 → 0)
   const pop = useRef(0);                                 // 불이 켜지는 순간 글로우가 확 퍼짐 (1 → 0)
   const fade = useRef(1);                                // 현재 투명도 배율 (목표값으로 부드럽게 따라감)
@@ -71,7 +72,7 @@ function Part({ node, state, selected, ghost, hovered, hit, onSelect, onZoom, on
 
   useFrame(({ clock, camera }, dt) => {
     // 고스팅: 목표 투명도로 지수 감쇠 (ease-out 느낌, 프레임 속도와 무관). 호버하면 흐린 부품도 잠깐 선명하게
-    const goal = ghost && !hovered ? GHOST : 1;
+    const goal = ghost && !hovered ? ghostLevel : 1;
     if (Math.abs(fade.current - goal) > 0.002) fade.current += (goal - fade.current) * (1 - Math.exp(-dt * FADE));
     else fade.current = goal;
 
@@ -98,7 +99,9 @@ function Part({ node, state, selected, ghost, hovered, hit, onSelect, onZoom, on
     const breath = Math.pow(0.5 - 0.5 * Math.cos(t), 1.6) * 0.85 + (0.5 + 0.5 * Math.sin(t * 2.3)) * 0.15;
     const pp = pop.current * pop.current;                  // 켜지는 순간: 크게 확 퍼졌다가 호흡으로 가라앉음
     glow.current.scale.setScalar(0.82 + breath * 0.32 + pp * 0.9);
-    glowMat.uniforms.uIntensity.value = (state === 'cause' ? 0.6 : 0.45) + breath * 0.45 + pp * 0.6;
+    // 범례 필터 등으로 물러난 부품은 글로우도 같이 죽임 (fade 0.45 → 글로우는 더 약하게)
+    const vis = Math.max(fade.current, flash.current); const g = vis * vis;
+    glowMat.uniforms.uIntensity.value = ((state === 'cause' ? 0.6 : 0.45) + breath * 0.45 + pp * 0.6) * g;
   });
 
   return (
@@ -130,22 +133,24 @@ interface Props {
   hoverId: string | null;
   scanned?: Set<string> | null;                           // 점검 스캔이 이미 지나간 부품
   dimOthers?: boolean;                                    // 배치 모드에선 끔
+  filter?: Set<ViewState> | null;                         // 범례 필터: 이 상태들만 또렷하게 (null = 필터 없음)
   onSelect: (id: string) => void;
   onZoom?: (id: string) => void;
   onHover?: (id: string | null) => void;
 }
 
-export function Parts({ nodes, stateOf, selectedId, hoverId, scanned = null, dimOthers = true, onSelect, onZoom, onHover }: Props) {
+export function Parts({ nodes, stateOf, selectedId, hoverId, scanned = null, dimOthers = true, filter = null, onSelect, onZoom, onHover }: Props) {
   // 검수 대상 = 판정이 난 부품(원인·영향·측정이상) + 선택한 부품. 대상이 하나도 없으면 디밍 안 함
-  const focus = new Set(nodes.filter(n => LIT.includes(stateOf(n.id))).map(n => n.id));
+  // 범례 필터가 켜져 있으면 그 상태의 부품(+선택 부품)만 대상
+  const focus = new Set(nodes.filter(n => (filter ? filter.has(stateOf(n.id)) : LIT.includes(stateOf(n.id)))).map(n => n.id));
   if (selectedId) focus.add(selectedId);
-  const dimming = dimOthers && focus.size > 0;
+  const dimming = dimOthers && (focus.size > 0 || !!filter);
 
   return (
     <>
       {nodes.map(n => (
         <Part key={n.id} node={n} state={stateOf(n.id)} selected={n.id === selectedId}
-          ghost={dimming && !focus.has(n.id)} hovered={n.id === hoverId} hit={!!scanned?.has(n.id)}
+          ghost={dimming && !focus.has(n.id)} ghostLevel={filter ? 0.22 : GHOST} hovered={n.id === hoverId} hit={!!scanned?.has(n.id)}
           onSelect={onSelect} onZoom={onZoom} onHover={onHover} />
       ))}
     </>

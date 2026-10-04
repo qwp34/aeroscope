@@ -7,6 +7,8 @@ import { MOCK_CB280 } from './mockCB280';
    - 기종은 KF-21 보라매, 호기 번호는 가상 (실제 시제기는 1~6호기)
    - 목록에는 정답(고장 종류)을 안 보여줌 → Agent가 찾아내는 걸 보여주려고 */
 export const AIRCRAFT_TYPE = 'KF-21 보라매';
+/** 시험 공통 정보 (ADAPT-Lite 시험 기록 형식) */
+export const TEST_INFO = { name: '비상전원계통 통합시험', station: '최종조립 라인 · 전력계통 통합시험대', duration_s: 240, channels: 11, rate: '10 / 2 / 1 Hz' };
 
 export interface Scenario {
   testId: string;                                   // API 경로에 쓰는 ID
