@@ -8,6 +8,7 @@ from aeroscope_engine.diagnose import Diagnosis
 from aeroscope_engine.topology import NAMES
 from .events import CORE, METHOD_KO, INSPECT_FIRST, summary_of, report_markdown, report_no
 from .hcx import HCX, HCXError
+from . import standards
 
 TOOL_DESC = {
     'load_test_data': '시험 데이터를 적재하고 길이·채널 수·결측 채널을 확인한다.',
@@ -17,14 +18,35 @@ TOOL_DESC = {
     'check_sensor_consistency': '변화가 제품 불량인지 센서(계측) 이상인지 물리적 일관성으로 판별한다.',
     'recommend_inspection': '센서로 구분되지 않는 후보가 있으면 검사자 점검 순서를 제시한다.',
 }
+SEARCH_DESC = ('FAA AC 43.13-1B 11장(항공기 전기계통 정비·장착 기준)에서 관련 조항을 검색한다. '
+               '원인 부품의 조치 근거나 검사자 질문의 기준을 찾을 때 쓴다. query는 영어 키워드 권장 (예: circuit breaker trip reason).')
+SEARCH_TOOL = {'type': 'function', 'function': {'name': 'search_standard', 'description': SEARCH_DESC,
+               'parameters': {'type': 'object', 'properties': {'query': {'type': 'string', 'description': '검색어'}}, 'required': ['query']}}}
 TOOLS = [{'type': 'function', 'function': {'name': n, 'description': d,
                                            'parameters': {'type': 'object', 'properties': {}, 'required': []}}}
-         for n, d in TOOL_DESC.items()]
+         for n, d in TOOL_DESC.items()] + ([SEARCH_TOOL] if standards.available() else [])
+
+
+def search_result(query: str) -> dict:
+    hits = standards.search(query or '', 3)
+    return {'검색어': query, '조항': [{'조항': h['id'], '제목': h['title'], '내용': standards.quote(h, query, 400)} for h in hits]}
+
+
+def _args(c: dict) -> dict:
+    a = c['function'].get('arguments') or {}
+    if isinstance(a, str):
+        try:
+            a = json.loads(a)
+        except ValueError:
+            a = {'query': a}
+    return a
 
 SYSTEM = """너는 전투기 최종조립 라인의 비상전원계통 통합시험 검사 Agent다.
 - 도구를 순서대로 호출해 정보를 모은다: load_test_data → detect_anomaly → isolate_fault → propagate_effect → check_sensor_consistency → recommend_inspection.
 - 판단은 도구 결과만 근거로 한다. 도구 결과에 없는 숫자·부품·원인을 쓰지 않는다. 숫자는 도구 결과 값을 그대로 쓴다.
 - 모든 도구 결과를 받은 뒤 아래 형식 그대로 검사성적서를 한국어 마크다운으로 쓴다. 제목 줄은 정확히 그대로 쓴다.
+- 원인 부품이 있으면 search_standard로 그 부품 종류의 정비 기준 조항을 한 번 찾아 판정 근거·조치 서술에 참고해도 된다 (선택).
+- '근거 조항' 섹션은 서버가 붙이므로 쓰지 않는다.
 - '해당 시' 섹션은 도구 결과에 그 내용이 있을 때만 쓰고, 없으면 섹션 자체를 생략한다. (예: 측정이상센서가 null이면 '측정 이상' 섹션을 쓰지 않는다)
 
 # 통합시험 검사성적서 {report_no}
@@ -94,9 +116,10 @@ COMP_ID = re.compile(r'(?<![A-Za-z0-9])(' + '|'.join(sorted(NAMES, key=len, reve
 VERDICT_KO = {'pass': '합격', 'fail': '불합격', 'hold': '판정 보류'}
 
 
-def check_semantics(md: str, dg: Diagnosis) -> list[str]:
+def check_semantics(md: str, dg: Diagnosis, extra_ok: tuple = ()) -> list[str]:
     """숫자 외 사실 검증: 판정어, 언급 부품, 있지도 않은 측정 이상/영향 섹션."""
     bad = []
+    md = re.sub(r'\n#+\s*근거\s*조항[\s\S]*?(?=\n#|\n---|$)', '\n', md)     # 서버가 붙이는 섹션은 검사 대상 아님
     lines = md.splitlines()
     k = next((i for i, l in enumerate(lines) if re.search(r'종합\s*판정', l)), None)
     head = ' '.join(lines[k:k + 2]) if k is not None else ''          # 판정어가 다음 줄에 오는 경우 포함
@@ -108,6 +131,7 @@ def check_semantics(md: str, dg: Diagnosis) -> list[str]:
     allowed = set(dg.cause) | set(dg.affected) | {d.sensor for d in dg.deviations} | {c for c, _ in dg.candidates[:3]}
     if dg.suspect:
         allowed.add(dg.suspect)
+    allowed |= set(extra_ok)
     extra = sorted(set(COMP_ID.findall(md)) - allowed)
     if extra:
         bad.append('없는 부품 ' + ','.join(extra[:3]))
@@ -121,15 +145,6 @@ def check_semantics(md: str, dg: Diagnosis) -> list[str]:
             if not re.search(r'없|해당\s*없|N/?A|-\s*$', m.group(0)):
                 bad.append('영향 부품 섹션'); break
     return bad
-
-
-def ensure_verdict(md: str, dg: Diagnosis) -> str:
-    """판정은 엔진이 정한 값. HCX가 판정 줄을 빠뜨리면 서버가 넣는다 (틀리게 쓴 경우는 검증에서 거부)."""
-    if re.search(r'종합\s*판정', md):
-        return md
-    lines = md.splitlines()
-    k = 1 + (1 if len(lines) > 1 and '기체' in lines[1] else 0)
-    return '\n'.join(lines[:k] + ['', f'## 종합 판정: {VERDICT_KO[dg.verdict]}'] + lines[k:])
 
 
 def _fix_header(md: str, no: str, label: str | None = None) -> str:
@@ -184,7 +199,11 @@ def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit, label: str | None = N
         msgs.append({'role': 'assistant', 'content': m.get('content') or '', 'toolCalls': calls})
         for c in calls:
             name = c['function']['name']
-            res = tool_result(dg, name) if name in TOOL_DESC else {'오류': f'알 수 없는 도구 {name}'}
+            if name == 'search_standard':
+                res = search_result(_args(c).get('query', ''))
+                emit(name, f"\"{res['검색어']}\" → " + (' · '.join(h['조항'] for h in res['조항']) or '해당 조항 없음'))
+            else:
+                res = tool_result(dg, name) if name in TOOL_DESC else {'오류': f'알 수 없는 도구 {name}'}
             if name in TOOL_DESC and name not in called:
                 called.append(name)
                 emit(name, '')
@@ -209,12 +228,53 @@ def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit, label: str | None = N
     return final, f'HCX 작성 · 수치 {len(set(_nums(final)))}개·부품·판정 원데이터 대조 통과'
 
 
-CHAT_SYSTEM = """너는 통합시험 검사 Agent다. 아래 진단 결과와 검사성적서만 근거로 검사자 질문에 한국어로 짧게(3문장 이내) 답한다.
-근거에 없는 내용은 '시험 데이터로는 확인되지 않습니다'라고 말한다. 판정을 바꾸지 않는다."""
+CHAT_SYSTEM = """너는 통합시험 검사 Agent다. 진단 결과·검사성적서·FAA AC 43.13-1B 조항만 근거로 검사자 질문에 한국어로 짧게(4문장 이내) 답한다.
+- 정비·장착 기준을 묻거나 조치 근거가 필요하면 search_standard로 조항을 찾고, 답에 조항 번호를 (AC 43.13-1B 11-xx) 형식으로 밝힌다.
+- 검색 결과에 없는 조항 번호를 만들지 않는다. 근거에 없는 내용은 '시험 데이터·기준 문서로는 확인되지 않습니다'라고 말한다.
+- 판정을 바꾸지 않는다."""
+CLAUSE = re.compile(r'11-\d{1,3}')
 
 
-def chat_answer(hcx: HCX, dg: Diagnosis, report: str, question: str) -> str:
+def chat_answer(hcx: HCX, dg: Diagnosis, report: str, question: str, rag: bool = True) -> tuple[str, list[dict]]:
+    """반환: (답변, 인용 조항 목록). 답에 검색되지 않은 조항 번호가 있으면 그 문장은 근거 없는 것으로 보고 조항 표기를 지운다."""
     ctx = {t: tool_result(dg, t) for t in CORE}
+    cites = standards.cite_for(dg)
     msgs = [{'role': 'system', 'content': CHAT_SYSTEM},
-            {'role': 'user', 'content': f'[진단 결과]\n{json.dumps(ctx, ensure_ascii=False)}\n\n[검사성적서]\n{report}\n\n[질문] {question}'}]
-    return (hcx.chat(msgs, max_tokens=512).get('content') or '').strip()
+            {'role': 'user', 'content': f'[진단 결과]\n{json.dumps(ctx, ensure_ascii=False)}\n\n[진단 부품 관련 조항]\n'
+                                        f'{json.dumps([{"조항": c["id"], "제목": c["title"], "내용": c["quote_en"]} for c in cites], ensure_ascii=False)}'
+                                        f'\n\n[검사성적서]\n{report}\n\n[질문] {question}'}]
+    tools = [SEARCH_TOOL] if rag and standards.available() else None
+    seen = {c['id']: c for c in cites}
+    text = ''
+    for _ in range(3):
+        m = hcx.chat(msgs, tools, max_tokens=600)
+        calls = m.get('toolCalls') or []
+        if not calls:
+            text = (m.get('content') or '').strip()
+            break
+        msgs.append({'role': 'assistant', 'content': m.get('content') or '', 'toolCalls': calls})
+        for c in calls:
+            q = _args(c).get('query', '')
+            res = search_result(q)
+            for h in standards.search(q, 3):
+                seen.setdefault(h['id'], {'id': h['id'], 'title': h['title'], 'page': h.get('page'), 'source': standards.SOURCE,
+                                          'quote_en': standards.quote(h, q), 'summary_ko': '', 'for': ''})
+            msgs.append({'role': 'tool', 'toolCallId': c['id'], 'content': json.dumps(res, ensure_ascii=False)})
+    used = sorted(set(CLAUSE.findall(text)))
+    fake = [u for u in used if u not in seen]
+    for u in fake:
+        text = re.sub(rf'\(?\s*(AC\s*43\.13-1B\s*)?{re.escape(u)}\s*\)?', '', text)
+    text = re.sub(r'[ \t]{2,}', ' ', text)
+    return text, [seen[u] for u in used if u in seen]
+
+
+def chat_fallback(dg: Diagnosis, question: str) -> tuple[str, list[dict]]:
+    """HCX 없이: 질문 BM25 검색 상위 조항을 그대로 제시."""
+    hits = standards.search(question, 2)
+    if not hits:
+        return ('LLM(HCX)이 연결되지 않았고, 질문과 맞는 기준 조항도 찾지 못했습니다.' if standards.available()
+                else 'LLM(HCX)이 연결되지 않았고 기준 문서도 없습니다.'), []
+    cites = [{'id': h['id'], 'title': h['title'], 'page': h.get('page'), 'source': standards.SOURCE,
+              'quote_en': standards.quote(h, question), 'summary_ko': '', 'for': ''} for h in hits]
+    lines = ['관련 기준 조항입니다 (FAA AC 43.13-1B, 원문 발췌):'] + [f"- {c['id']} {c['title']}: \"{c['quote_en']}\"" for c in cites]
+    return '\n'.join(lines), cites
