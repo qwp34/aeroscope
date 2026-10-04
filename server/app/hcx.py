@@ -1,6 +1,12 @@
 """HyperCLOVA X (CLOVA Studio Chat Completions v3) 최소 클라이언트. 표준 라이브러리만 사용."""
 from __future__ import annotations
-import json, os, urllib.request, uuid
+import json, os, ssl, urllib.request, uuid
+
+try:  # macOS python.org 설치본은 시스템 인증서를 못 찾음 → certifi 번들 사용
+    import certifi
+    _SSL = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    _SSL = ssl.create_default_context()
 
 BASE = 'https://clovastudio.stream.ntruss.com'
 
@@ -31,7 +37,7 @@ class HCX:
             headers={'Authorization': f'Bearer {self.key}', 'Content-Type': 'application/json',
                      'X-NCP-CLOVASTUDIO-REQUEST-ID': uuid.uuid4().hex}, method='POST')
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            with urllib.request.urlopen(req, timeout=self.timeout, context=_SSL) as r:
                 data = json.loads(r.read().decode())
         except Exception as e:  # 네트워크·인증 오류 → 호출부에서 폴백
             raise HCXError(f'HCX 호출 실패: {e}') from e
