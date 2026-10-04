@@ -22,6 +22,8 @@ export const SCENARIOS: Scenario[] = [
   { testId: 'KF21-015', label: '15호기', source: "DXC'11 Exp_1127_003", apiId: 'Exp_1127_003_pb_ADAPT-Lite', events: MOCK_NOMINAL },
   { testId: 'KF21-016', label: '16호기', source: "DXC'11 Exp_1127_001f", apiId: 'Exp_1127_001f_pb_ADAPT-Lite', events: MOCK_IT240 },
   { testId: 'KF21-017', label: '17호기', source: "DXC'11 Exp_1316", apiId: 'Exp_1316_pb_ADAPT-Lite', events: MOCK_CB280 },
+  // 18호기: 센서로 구분 안 되는 고장 (EY275 vs FAN416) → 서버가 되묻고, 검사자가 챗으로 답하면 재판정. 목업은 임시로 17호기 것 재사용 (서버 붙으면 실제 결과)
+  { testId: 'KF21-018', label: '18호기', source: "DXC'11 Exp_1323", apiId: 'Exp_1323_pb_ADAPT-Lite', events: MOCK_CB280 },
 ];
 
 export const scenarioOf = (testId: string) => SCENARIOS.find(s => s.testId === testId) ?? SCENARIOS[0];

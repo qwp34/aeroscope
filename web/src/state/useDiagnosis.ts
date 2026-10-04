@@ -51,6 +51,8 @@ function reducer(s: DiagnosisState, a: Action): DiagnosisState {
       return { ...s, verdict: e };
     case 'report.draft':
       return { ...s, report: { ...e, markdown: localizeReport(e.markdown, s.testId) } };
+    case 'agent.ask':                              // 서버 질문 → 챗 말풍선 (검사자는 챗 입력으로 답함)
+      return { ...s, chat: [...s.chat, { role: 'assistant', text: e.question }] };
     case 'chat.message':
       return { ...s, chat: [...s.chat, { role: 'assistant', text: e.text }], chatBusy: false };
     case 'run.complete':

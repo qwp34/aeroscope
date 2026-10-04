@@ -67,14 +67,14 @@ export default function App() {
     setScan(s => ({ ...s, active: false }));
   };
 
-  /* 단축키 (글자 입력 중엔 무시): Space 진단 실행 · Esc 선택·필터 해제 */
+  /* 단축키 (글자 입력 중엔 무시): Space 진단 실행 / 진단 중이면 중지 · Esc 선택·필터 해제 */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       if (e.key === 'Escape') { setSelectedId(null); setFilter(null); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === 'Space') { e.preventDefault(); if (!diag.running) startRun(); }
+      if (e.code === 'Space') { e.preventDefault(); if (e.repeat) return; if (diag.running) stopRun(); else startRun(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -130,7 +130,7 @@ export default function App() {
         </div>
         {!PLACE_MODE && (
           diag.running
-            ? <button className="btn btn-primary is-busy" onClick={stopRun} title="진단 중지">
+            ? <button className="btn btn-primary is-busy" onClick={stopRun} title="진단 중지 (Space)">
                 <i className="spinner" aria-hidden /> 진단 중… <span className="stop-x">■ 중지</span>
               </button>
             : <button className="btn btn-primary" onClick={() => startRun()}>{done ? '↻ 다시 실행' : '▶ 진단 실행'}</button>

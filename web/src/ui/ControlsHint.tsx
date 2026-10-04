@@ -44,7 +44,7 @@ const ROWS: Row[] = [
   { label: '전체 뷰', ways: [{ icon: <Dbl />, text: '빈 곳 더블클릭 (미니맵 ⌂ 도 같음)' }] },
 ];
 /** 키보드 단축키 (키캡으로 표시) */
-const KEYS: [string, string][] = [['Space', '진단 실행']];
+const KEYS: [string, string][] = [['Space', '진단 실행 / 중지']];
 const AUTO_HIDE_MS = 7000;
 
 export function ControlsHint({ viewport }: { viewport: React.RefObject<HTMLElement | null> }) {

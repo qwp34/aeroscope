@@ -102,6 +102,16 @@ export interface RunCompleteEvent {
 
 /* ───────── 계약 확장: 질의응답 (웹에서 먼저 틀을 잡음, 백엔드가 맞춰 붙임) ───────── */
 
+/** 서버 되묻기: 센서로 구분 안 되는 부품 쌍이면 verdict 직전에 옴. 웹은 질문을 챗 말풍선으로 보여 주고, 답은 /chat 으로 보냄 */
+export interface AgentAskEvent {
+  type: 'agent.ask';
+  ask_id: string;
+  check: string;
+  candidates: string[];
+  question: string;
+  options?: { value: string; label: string }[];
+}
+
 /** 질의응답 답변. POST /api/tests/:testId/chat { message } → SSE 로 chat.message 뒤 run.complete */
 export interface ChatMessageEvent {
   type: 'chat.message';
@@ -112,4 +122,4 @@ export interface ChatMessageEvent {
 export type DiagnosisEvent =
   | AgentStepEvent | ComponentStateEvent | PropagationEvent
   | VerdictEvent | ReportDraftEvent | RunCompleteEvent
-  | ChatMessageEvent;
+  | ChatMessageEvent | AgentAskEvent;
