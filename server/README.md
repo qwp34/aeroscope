@@ -41,14 +41,30 @@ HCX 연결 점검: `python scripts/hcx_check.py A-017` → 실제 HCX가 도구�
  "question":"EY275(냉각 송풍기 릴레이)와 FAN416(냉각 송풍기)는 센서 반응이 같아 구분할 수 없습니다. 먼저 EY275 점검(...) 결과를 알려 주세요.",
  "options":[{"value":"ok","label":"EY275 정상"},{"value":"fault","label":"EY275 이상"}]}
 ```
-`POST /api/tests/{id}/answer` body `{"ask_id":"a1b2c3d4","value":"ok"}` → SSE로 이어서
-`agent.step`(seq 8~) · `component.state`(확정 부품 cause, 해제 부품 ok) · `propagation` · `report.draft`(갱신) · `verdict` · `run.complete`
+같은 질문이 `chat.message`로도 옴 → 프론트 수정 없이 챗봇 창에 표시됨.
+답하는 방법 두 가지 (결과 동일):
+- 버튼: `POST /api/tests/{id}/answer` body `{"ask_id":"a1b2c3d4","value":"ok"}`
+- 챗봇: `POST /api/tests/{id}/chat` body `{"message":"EY275 정상이야"}` — 서버가 답으로 인식하면 재판정
+  (인식 예: `EY275 이상 없어`→정상 · `EY275 접점 탔어`→이상 · `FAN416은 멀쩡해`→EY275 이상 · 질문/가정형 `EY275 정상이면?`은 일반 질의응답)
 
-**② 질의응답** — `POST /api/tests/{id}/chat` body `{"message":"DC485도 교체해야 해?"}` → SSE
+재판정 SSE: `chat.message`(챗봇일 때 "반영해 재판정합니다") · `agent.step`(이어지는 seq) · `component.state`(확정 부품 cause, 해제 부품 ok) · `propagation` · `report.draft`(갱신) · `chat.message`(결과 요약+근거 조항) · `verdict` · `run.complete`
+
+**② 질의응답 (RAG)** — `POST /api/tests/{id}/chat` body `{"message":"CB280 그냥 교체하면 돼?"}` → SSE
 ```json
-{"type":"chat.message","role":"assistant","text":"..."}
+{"type":"chat.message","role":"assistant","text":"... (AC 43.13-1B 11-104)","citations":[{"id":"11-104","title":"CIRCUIT BREAKERS","page":51,"quote_en":"Before considering their replacement, investigate the reason.","summary_ko":"...","for":"CB280","source":"FAA AC 43.13-1B"}]}
 {"type":"run.complete"}
 ```
+HCX가 `search_standard`로 조항을 찾아 답하고, 답에 검색되지 않은 조항 번호가 있으면 서버가 지움. HCX 없으면 BM25 검색 결과 원문 발췌로 답함.
+
+**③ 근거 조항** — `report.draft`에 `citations`(위와 같은 형식) 추가, 성적서 끝에 `## 근거 조항` 섹션이 서버에서 붙음.
+트레이스에 새 도구 `search_standard`(기준 조항 검색) 단계가 생김. HCX가 성적서 작성 중에 검색하면 seq가 `7.5`처럼 소수가 될 수 있음 (정렬용).
+
+## 기준 문서 RAG (`app/standards.py`)
+
+- 출처: FAA AC 43.13-1B CHG 1, 11장 항공기 전기계통 (미국 정부 공개 문서). `data/standards/ac43_13_ch11.json` = 조항 143개 → 검색 조각 200개
+- 재생성: `pip install pdfplumber && python scripts/build_standards.py AC43_13_ch11.pdf` (2단 편집 좌표 읽기, 본문 11-48~50 중복 표기를 쪽 머리말 기준 11-54~56으로 보정, 정비 전용·표 조항 제외)
+- 검색: BM25 + 한→영 용어 사전(차단기→circuit breaker, 압착→crimp 등). 회귀 테스트 `python scripts/test_retrieval.py` (1위 적중 11/12)
+- 진단 부품 → 조항 (결정론): 차단기 11-104 · 릴레이 11-54 · 인버터 11-34 · 부하·팬 11-48 · 측정 이상(계측 단자) 11-178
 
 ## LLM(HCX) 에이전트 (`app/agent.py`)
 

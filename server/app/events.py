@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date
 from aeroscope_engine.diagnose import Diagnosis
 from aeroscope_engine.topology import NAMES, UNITS
+from . import standards
 
 TOOLS = ['load_test_data', 'detect_anomaly', 'isolate_fault', 'propagate_effect',
          'check_sensor_consistency', 'recommend_inspection', 'generate_report']
@@ -127,14 +128,14 @@ def side_events(dg: Diagnosis, tool: str) -> list[tuple[int, dict]]:
 
 
 DELAY = {'load_test_data': 350, 'detect_anomaly': 600, 'isolate_fault': 700, 'propagate_effect': 400,
-         'check_sensor_consistency': 500, 'recommend_inspection': 200}
+         'check_sensor_consistency': 500, 'recommend_inspection': 200, 'search_standard': 300}
 TIMING_KEY = {'load_test_data': 'load', 'detect_anomaly': 'detect', 'isolate_fault': 'isolate',
               'propagate_effect': 'propagate', 'check_sensor_consistency': 'consistency'}
 
 
 def tool_events(dg: Diagnosis, tool: str, seq: int, note: str = '') -> list[tuple[int, dict]]:
     ms = dg.timings.get(TIMING_KEY.get(tool, ''), 30)
-    summ = summary_of(dg, tool) + (f' {note}' if note else '')
+    summ = (summary_of(dg, tool) + (f' {note}' if note else '')).strip()
     return [(200, _step(seq, tool, 'running')), (DELAY[tool], _step(seq, tool, 'done', summ, ms))] + side_events(dg, tool)
 
 
@@ -155,13 +156,31 @@ CORE = ['load_test_data', 'detect_anomaly', 'isolate_fault', 'propagate_effect',
         'check_sensor_consistency', 'recommend_inspection']
 
 
+def search_events(dg: Diagnosis, seq: int, cites: list[dict]) -> list[tuple[int, dict]]:
+    """근거 조항 검색 단계 (결정론 경로·자동 보완용)."""
+    s = ' · '.join(f"{c['for']} → {c['id']} {c['title']}" for c in cites)
+    return [(200, _step(seq, 'search_standard', 'running')), (300, _step(seq, 'search_standard', 'done', s, 15))]
+
+
+def report_event(dg: Diagnosis, test_id: str, md: str) -> dict:
+    """report.draft: 성적서 끝에 근거 조항 섹션을 붙이고 citations 필드로도 보낸다."""
+    cites = standards.cite_for(dg)
+    return {'type': 'report.draft', 'report_no': report_no(test_id), 'markdown': standards.with_citations(md, cites),
+            'citations': cites}
+
+
 def build_events(dg: Diagnosis, test_id: str, timings: dict | None = None, label: str | None = None) -> list[tuple[int, dict]]:
     """LLM 없이 고정 순서로 진행하는 결정론 경로 (키 없음·HCX 장애 시 폴백)."""
     ev: list[tuple[int, dict]] = []
     for i, t in enumerate(CORE, 1):
         ev += tool_events(dg, t, i)
+    seq = len(CORE) + 1
+    cites = standards.cite_for(dg)
+    if cites:
+        ev += search_events(dg, seq, cites)
+        seq += 1
     no = report_no(test_id)
-    ev += [(200, _step(7, 'generate_report', 'running')),
-           (900, {'type': 'report.draft', 'report_no': no, 'markdown': report_markdown(dg, test_id, no, label)}),
-           (100, _step(7, 'generate_report', 'done', f'{no} 초안 (템플릿)', dg.timings.get('report', 20)))]
+    ev += [(200, _step(seq, 'generate_report', 'running')),
+           (900, report_event(dg, test_id, report_markdown(dg, test_id, no, label))),
+           (100, _step(seq, 'generate_report', 'done', f'{no} 초안 (템플릿)', dg.timings.get('report', 20)))]
     return ev + closing_events(dg)
