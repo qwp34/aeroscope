@@ -19,3 +19,6 @@ print(f'2) 에이전트 실행 ({tid}):')
 md, note = run_agent(dg, tid, hcx, lambda tool, n: print(f'   HCX → {tool}() {n}'))
 print(f'   성적서: {note}  ({time.time()-t:.1f}s)\n')
 print(md)
+if '실패' in note and getattr(run_agent, 'last_draft', None):
+    print('\n----- (참고) 검증에서 거부된 HCX 초안 -----')
+    print(run_agent.last_draft)

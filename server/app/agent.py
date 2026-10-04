@@ -97,11 +97,14 @@ VERDICT_KO = {'pass': '합격', 'fail': '불합격', 'hold': '판정 보류'}
 def check_semantics(md: str, dg: Diagnosis) -> list[str]:
     """숫자 외 사실 검증: 판정어, 언급 부품, 있지도 않은 측정 이상/영향 섹션."""
     bad = []
-    head = next((l for l in md.splitlines() if '종합 판정' in l), '')
-    want = VERDICT_KO[dg.verdict]
-    others = [v for k, v in VERDICT_KO.items() if k != dg.verdict and v not in want]
-    if want not in head or any(o in head.replace(want, '') for o in others):
-        bad.append(f'판정어({head.strip()[:20]})')
+    lines = md.splitlines()
+    k = next((i for i, l in enumerate(lines) if re.search(r'종합\s*판정', l)), None)
+    head = ' '.join(lines[k:k + 2]) if k is not None else ''          # 판정어가 다음 줄에 오는 경우 포함
+    found = {'fail': '불합격' in head,
+             'pass': bool(re.search(r'(?<!불)합격', head)),
+             'hold': '보류' in head}
+    if not found[dg.verdict] or any(v for kk, v in found.items() if kk != dg.verdict):
+        bad.append(f'판정어({head.strip()[:24]})')
     allowed = set(dg.cause) | set(dg.affected) | {d.sensor for d in dg.deviations} | {c for c, _ in dg.candidates[:3]}
     if dg.suspect:
         allowed.add(dg.suspect)
@@ -113,8 +116,10 @@ def check_semantics(md: str, dg: Diagnosis) -> list[str]:
             bad.append(f'원인 {c} 누락')
     if not dg.suspect and re.search(r'측정\s*이상(?!\s*(아님|없음|은 없|이 없))', md):
         bad.append('측정 이상 섹션')
-    if not dg.affected and re.search(r'^#+\s*영향 부품', md, re.M):
-        bad.append('영향 부품 섹션')
+    if not dg.affected:
+        for m in re.finditer(r'영향\s*부품[^\n]*(?:\n(?!\s*(?:#|\*\*))[^\n]*)?', md):
+            if not re.search(r'없|해당\s*없|N/?A|-\s*$', m.group(0)):
+                bad.append('영향 부품 섹션'); break
     return bad
 
 
@@ -176,6 +181,7 @@ def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit, label: str | None = N
     if not final:
         return report_markdown(dg, test_id, no, label), 'HCX 응답 없음 → 템플릿'
     final = _fix_header(final, no, label)
+    run_agent.last_draft = final
     bad = validate_report(final, allowed)
     if bad:
         return report_markdown(dg, test_id, no, label), f"수치 검증 실패({', '.join(bad[:3])}) → 템플릿"
