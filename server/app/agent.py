@@ -22,16 +22,27 @@ TOOLS = [{'type': 'function', 'function': {'name': n, 'description': d,
          for n, d in TOOL_DESC.items()]
 
 SYSTEM = """너는 전투기 최종조립 라인의 비상전원계통 통합시험 검사 Agent다.
-- 판단은 반드시 도구 결과만 근거로 한다. 도구를 순서대로 호출해 필요한 정보를 모은다: load_test_data → detect_anomaly → isolate_fault → propagate_effect → check_sensor_consistency → recommend_inspection.
-- 도구 결과에 없는 숫자·부품·원인을 지어내지 않는다. 숫자는 도구 결과에 적힌 값을 그대로 쓴다.
-- 모든 도구 결과를 받은 뒤, 검사자가 읽을 검사성적서를 한국어 마크다운으로 작성한다. 형식:
+- 도구를 순서대로 호출해 정보를 모은다: load_test_data → detect_anomaly → isolate_fault → propagate_effect → check_sensor_consistency → recommend_inspection.
+- 판단은 도구 결과만 근거로 한다. 도구 결과에 없는 숫자·부품·원인을 쓰지 않는다. 숫자는 도구 결과 값을 그대로 쓴다.
+- 모든 도구 결과를 받은 뒤 아래 형식 그대로 검사성적서를 한국어 마크다운으로 쓴다. 제목 줄은 정확히 그대로 쓴다.
+- '해당 시' 섹션은 도구 결과에 그 내용이 있을 때만 쓰고, 없으면 섹션 자체를 생략한다. (예: 측정이상센서가 null이면 '측정 이상' 섹션을 쓰지 않는다)
+
 # 통합시험 검사성적서 {report_no}
-## 종합 판정: (합격/불합격/판정 보류)
-## 판정 근거  (이상 발생 시각, 변한 센서와 값, 판단 방법)
-## 원인 부품 / 영향 부품 / 측정 이상 (해당하는 것만)
+- 기체: {label} · 시험: 비상전원계통 통합시험
+
+## 종합 판정: {verdict}
+
+## 판정 근거
+- 이상 발생 시각 (초)
+- 변화 센서마다 한 줄: 센서 ID(측정 대상) 기준값 → 이후값 단위
+- 판단 방법과 그 의미 1~2문장
+
+## 원인 부품 (해당 시)
+## 영향 부품 (해당 시) — 부품 자체 결함 근거 없음, 원인 조치 후 재시험
+## 측정 이상 (해당 시) — 제품 판정 보류, 계측 채널 확인
+## 점검 순서 (구분불가가 true일 때만)
 ## 조치 (번호 목록)
-- 영향 부품은 '부품 자체 결함 근거 없음, 원인 조치 후 재시험'임을 밝힌다. 측정 이상은 '제품 판정 보류, 계측 채널 확인'으로 쓴다.
-- 문장은 간결한 보고서체로 쓴다."""
+"""
 
 
 def tool_result(dg: Diagnosis, tool: str) -> dict:
@@ -79,12 +90,53 @@ def validate_report(md: str, allowed_text: str) -> list[str]:
     return sorted(bad)
 
 
-def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit) -> tuple[str, str]:
+COMP_ID = re.compile(r'(?<![A-Za-z0-9])(' + '|'.join(sorted(NAMES, key=len, reverse=True)) + r')(?![A-Za-z0-9])')
+VERDICT_KO = {'pass': '합격', 'fail': '불합격', 'hold': '판정 보류'}
+
+
+def check_semantics(md: str, dg: Diagnosis) -> list[str]:
+    """숫자 외 사실 검증: 판정어, 언급 부품, 있지도 않은 측정 이상/영향 섹션."""
+    bad = []
+    head = next((l for l in md.splitlines() if '종합 판정' in l), '')
+    want = VERDICT_KO[dg.verdict]
+    others = [v for k, v in VERDICT_KO.items() if k != dg.verdict and v not in want]
+    if want not in head or any(o in head.replace(want, '') for o in others):
+        bad.append(f'판정어({head.strip()[:20]})')
+    allowed = set(dg.cause) | set(dg.affected) | {d.sensor for d in dg.deviations} | {c for c, _ in dg.candidates[:3]}
+    if dg.suspect:
+        allowed.add(dg.suspect)
+    extra = sorted(set(COMP_ID.findall(md)) - allowed)
+    if extra:
+        bad.append('없는 부품 ' + ','.join(extra[:3]))
+    for c in dg.cause:
+        if c not in md:
+            bad.append(f'원인 {c} 누락')
+    if not dg.suspect and re.search(r'측정\s*이상(?!\s*(아님|없음|은 없|이 없))', md):
+        bad.append('측정 이상 섹션')
+    if not dg.affected and re.search(r'^#+\s*영향 부품', md, re.M):
+        bad.append('영향 부품 섹션')
+    return bad
+
+
+def _fix_header(md: str, no: str, label: str | None = None) -> str:
+    """제목 줄을 성적서 번호로 고정하고, 기체 표기 줄이 없으면 넣는다."""
+    lines = md.strip().splitlines()
+    i = next((k for k, l in enumerate(lines) if l.startswith('#')), None)
+    body = lines[i + 1:] if i is not None else lines
+    head = [f'# 통합시험 검사성적서 {no}']
+    if label and not any('기체' in l for l in body[:3]):
+        head.append(f'- 기체: **{label}** · 시험: 비상전원계통 통합시험')
+    return '\n'.join(head + body)
+
+
+def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit, label: str | None = None) -> tuple[str, str]:
     """HCX 에이전트 루프. emit(tool_name, note)로 도구 실행을 화면에 알린다.
     반환: (성적서 markdown, 성적서 출처 설명)."""
     no = report_no(test_id)
-    msgs = [{'role': 'system', 'content': SYSTEM.replace('{report_no}', no)},
-            {'role': 'user', 'content': f'기체 {test_id} 비상전원계통 통합시험 데이터를 판정하고 검사성적서를 작성해줘. 발행일 {date.today().isoformat()}.'}]
+    label = label or test_id
+    sysmsg = SYSTEM.replace('{report_no}', no).replace('{label}', label).replace('{verdict}', '(합격/불합격/판정 보류 중 도구 결과의 판정)')
+    msgs = [{'role': 'system', 'content': sysmsg},
+            {'role': 'user', 'content': f'기체 {label} 비상전원계통 통합시험 데이터를 판정하고 검사성적서를 작성해줘. 발행일 {date.today().isoformat()}.'}]
     called, results_text, final = [], '', ''
     for _ in range(10):
         m = hcx.chat(msgs, TOOLS)
@@ -106,13 +158,17 @@ def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit) -> tuple[str, str]:
         if t not in called:
             emit(t, '(자동 보완)')
             results_text += json.dumps(tool_result(dg, t), ensure_ascii=False) + '\n'
-    allowed = results_text + f' {no} {date.today().isoformat()} {test_id} 240 25'
+    allowed = results_text + f' {no} {date.today().isoformat()} {test_id} {label} 240 25'
     if not final:
-        return report_markdown(dg, test_id, no), 'HCX 응답 없음 → 템플릿'
+        return report_markdown(dg, test_id, no, label), 'HCX 응답 없음 → 템플릿'
+    final = _fix_header(final, no, label)
     bad = validate_report(final, allowed)
     if bad:
-        return report_markdown(dg, test_id, no), f"수치 검증 실패({', '.join(bad[:3])}) → 템플릿"
-    return final, f'HCX 작성 · 수치 {len(set(_nums(final)))}개 원데이터 대조 통과'
+        return report_markdown(dg, test_id, no, label), f"수치 검증 실패({', '.join(bad[:3])}) → 템플릿"
+    sem = check_semantics(final, dg)
+    if sem:
+        return report_markdown(dg, test_id, no, label), f"사실 검증 실패({'; '.join(sem[:2])}) → 템플릿"
+    return final, f'HCX 작성 · 수치 {len(set(_nums(final)))}개·부품·판정 원데이터 대조 통과'
 
 
 CHAT_SYSTEM = """너는 통합시험 검사 Agent다. 아래 진단 결과와 검사성적서만 근거로 검사자 질문에 한국어로 짧게(3문장 이내) 답한다.
