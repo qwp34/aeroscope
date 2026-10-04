@@ -3,7 +3,7 @@ import type {
   AgentStepEvent, ComponentState, ComponentStateEvent, DiagnosisEvent,
   PropagationEvent, ReportDraftEvent, VerdictEvent,
 } from '../types';
-import { HAS_SERVER, sendChat, startDiagnosis } from '../api/diagnose';
+import { HAS_SERVER, localizeReport, sendChat, startDiagnosis } from '../api/diagnose';
 
 export interface ChatLine { role: 'user' | 'assistant'; text: string }
 
@@ -14,6 +14,7 @@ export interface DiagnosisState {
   propagation: PropagationEvent | null;
   verdict: VerdictEvent | null;
   report: ReportDraftEvent | null;               // 검사성적서 초안 (마크다운)
+  testId: string;                                // 지금 진단 중인 호기 (성적서 표기 치환용)
   chat: ChatLine[];                              // 챗봇 대화
   chatBusy: boolean;
   error: string | null;                          // 서버 연결 실패 등 (트레이스에 표시)
@@ -22,13 +23,13 @@ export interface DiagnosisState {
 
 const initial: DiagnosisState = {
   running: false, steps: [], components: {}, propagation: null, verdict: null,
-  report: null, chat: [], chatBusy: false, error: null, mock: !HAS_SERVER,
+  report: null, chat: [], chatBusy: false, error: null, mock: !HAS_SERVER, testId: '',
 };
 
-type Action = { type: 'reset'; mock: boolean } | { type: 'clear' } | { type: 'event'; e: DiagnosisEvent } | { type: 'chat.user'; text: string } | { type: 'error'; message: string };
+type Action = { type: 'reset'; mock: boolean; testId: string } | { type: 'clear' } | { type: 'event'; e: DiagnosisEvent } | { type: 'chat.user'; text: string } | { type: 'error'; message: string };
 
 function reducer(s: DiagnosisState, a: Action): DiagnosisState {
-  if (a.type === 'reset') return { ...initial, running: true, chat: s.chat, mock: a.mock };   // 대화는 유지
+  if (a.type === 'reset') return { ...initial, running: true, chat: s.chat, mock: a.mock, testId: a.testId };   // 대화는 유지
   if (a.type === 'error') return { ...s, running: false, chatBusy: false, error: a.message };
   if (a.type === 'clear') return initial;
   if (a.type === 'chat.user') return { ...s, chat: [...s.chat, { role: 'user', text: a.text }], chatBusy: true };
@@ -45,7 +46,7 @@ function reducer(s: DiagnosisState, a: Action): DiagnosisState {
     case 'verdict':
       return { ...s, verdict: e };
     case 'report.draft':
-      return { ...s, report: e };
+      return { ...s, report: { ...e, markdown: localizeReport(e.markdown, s.testId) } };
     case 'chat.message':
       return { ...s, chat: [...s.chat, { role: 'assistant', text: e.text }], chatBusy: false };
     case 'run.complete':
@@ -73,7 +74,7 @@ export function useDiagnosis() {
   const run = useCallback((testId: string, mock = false) => {
     cancel.current?.();
     testRef.current = testId;
-    dispatch({ type: 'reset', mock: mock || !HAS_SERVER });
+    dispatch({ type: 'reset', mock: mock || !HAS_SERVER, testId });
     cancel.current = startDiagnosis(testId, onEvent, onError, mock);
   }, [onEvent, onError]);
 
