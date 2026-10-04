@@ -123,6 +123,15 @@ def check_semantics(md: str, dg: Diagnosis) -> list[str]:
     return bad
 
 
+def ensure_verdict(md: str, dg: Diagnosis) -> str:
+    """판정은 엔진이 정한 값. HCX가 판정 줄을 빠뜨리면 서버가 넣는다 (틀리게 쓴 경우는 검증에서 거부)."""
+    if re.search(r'종합\s*판정', md):
+        return md
+    lines = md.splitlines()
+    k = 1 + (1 if len(lines) > 1 and '기체' in lines[1] else 0)
+    return '\n'.join(lines[:k] + ['', f'## 종합 판정: {VERDICT_KO[dg.verdict]}'] + lines[k:])
+
+
 def _fix_header(md: str, no: str, label: str | None = None) -> str:
     """제목 줄을 성적서 번호로 고정하고, 기체 표기 줄이 없으면 넣는다."""
     lines = md.strip().splitlines()
@@ -180,7 +189,7 @@ def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit, label: str | None = N
     allowed = results_text + f' {no} {date.today().isoformat()} {test_id} {label} 240 25'
     if not final:
         return report_markdown(dg, test_id, no, label), 'HCX 응답 없음 → 템플릿'
-    final = _fix_header(final, no, label)
+    final = ensure_verdict(_fix_header(final, no, label), dg)
     run_agent.last_draft = final
     bad = validate_report(final, allowed)
     if bad:

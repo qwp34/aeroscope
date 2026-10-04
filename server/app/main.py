@@ -31,7 +31,7 @@ from aeroscope_engine.model import Classifier                        # noqa: E40
 from aeroscope_engine.topology import downstream_path, HARDWARE, NAMES  # noqa: E402
 from .events import (build_events, tool_events, closing_events, report_markdown, report_no, _step,  # noqa: E402
                      CORE, INSPECT_FIRST)
-from .agent import run_agent, chat_answer, validate_report, tool_result, check_semantics, _fix_header                             # noqa: E402
+from .agent import run_agent, chat_answer, validate_report, tool_result, check_semantics, _fix_header, ensure_verdict                             # noqa: E402
 from .hcx import HCX, HCXError                                         # noqa: E402
 
 RAW = Path(os.environ.get('ADAPT_RAW', ROOT.parent / 'data' / 'dxc13_sample_dxc11_comp_dp1_20110819'))
@@ -205,7 +205,7 @@ async def answer(test_id: str, body: Answer):
                 md2 = await asyncio.to_thread(chat_answer, hcx, dg, sess['report'],
                                               f'검사자 확인 결과({s})를 반영해 검사성적서 전체를 같은 형식으로 다시 써줘. 숫자는 기존 성적서 값만 사용.')
                 allowed = sess['report'] + json.dumps([tool_result(dg, t) for t in CORE], ensure_ascii=False) + f' {report_no(test_id)}'
-                md2 = _fix_header(md2, report_no(test_id), sess.get('label'))
+                md2 = ensure_verdict(_fix_header(md2, report_no(test_id), sess.get('label')), dg)
                 bad = validate_report(md2, allowed) + check_semantics(md2, dg)
                 if not bad:
                     md, note = md2, '검사자 확인 반영 (HCX · 수치 대조 통과)'
