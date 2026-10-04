@@ -138,8 +138,8 @@ def check_semantics(md: str, dg: Diagnosis, extra_ok: tuple = ()) -> list[str]:
     for c in dg.cause:
         if c not in md:
             bad.append(f'원인 {c} 누락')
-    if not dg.suspect and any(re.search(r'측정\s*이상', l) and not re.search(r'측정\s*이상\W*(아님|없|은 없|이 없|해당\s*없|N/?A)', l)
-                              for l in md.splitlines()):
+    NEG = r'(없|않|아님|아니|해당\s*없|N/?A)'
+    if not dg.suspect and any(re.search(r'측정\s*이상', l) and not re.search(NEG, l) for l in md.splitlines()):
         bad.append('측정 이상 섹션')
     if not dg.affected:
         for m in re.finditer(r'영향\s*부품[^\n]*(?:\n(?!\s*(?:#|\*\*))[^\n]*)?', md):
@@ -148,28 +148,32 @@ def check_semantics(md: str, dg: Diagnosis, extra_ok: tuple = ()) -> list[str]:
     return bad
 
 
-EMPTY = re.compile(r'해당\s*(사항\s*)?없|^\W*(없음|없습니다|아님|N/?A|-)\W*$|:\s*(없음|아님|N/?A|-)(\s|$|—)')
-OPTIONAL_SEC = re.compile(r'^\s*(#+|\*\*|-)?\s*\**\s*(측정\s*이상|영향\s*부품|점검\s*순서)')
+HEAD = re.compile(r'^\s*(#{1,6}\s|\*\*[^*]+\*\*\s*:?|-{3,}\s*$)')
+SECTIONS = {'측정 이상': re.compile(r'측정\s*이상'), '영향 부품': re.compile(r'영향\s*부품'), '점검 순서': re.compile(r'점검\s*순서')}
 
 
-def tidy_sections(md: str) -> str:
-    """HCX가 '해당 없음'으로 채운 선택 섹션과 내부 표기(구분불가 (true))를 지운다 — 형식 문제로 거부하지 않도록."""
-    lines, out, skip = md.splitlines(), [], False
-    for i, l in enumerate(lines):
-        if skip:
-            skip = False
-            continue
-        if re.search(r'구분\s*불가\s*\(?\s*(true|false)\s*\)?', l, re.I) and OPTIONAL_SEC.match(l):
-            continue
-        if OPTIONAL_SEC.match(l):
-            if EMPTY.search(l):
+def tidy_sections(md: str, dg: Diagnosis | None = None) -> str:
+    """엔진 결과상 해당 없는 선택 섹션(측정 이상·영향 부품·점검 순서)은 제목+내용째 지운다.
+    판정은 엔진 몫이라, HCX가 '해당 없음'이라 쓰든 잘못 채우든 서버가 정리. 남은 본문의 거짓 주장은 check_semantics가 거부."""
+    if dg is None:
+        return md
+    drop = {k for k, on in (('측정 이상', bool(dg.suspect)), ('영향 부품', bool(dg.affected)), ('점검 순서', dg.ambiguous)) if not on}
+    out, skipping = [], False
+    for l in md.splitlines():
+        if HEAD.match(l):
+            name = next((k for k, rx in SECTIONS.items() if rx.search(l.split(':')[0] if ':' in l else l)), None)
+            skipping = name in drop
+            if skipping:
                 continue
-            nxt = lines[i + 1] if i + 1 < len(lines) else ''
-            if re.fullmatch(r'\s*#+[^:]*', l) and nxt.strip() and EMPTY.search(nxt) and not nxt.lstrip().startswith('#'):
-                skip = True
-                continue
+        elif skipping:
+            continue
         out.append(l)
-    return '\n'.join(out)
+    md2 = '\n'.join(out)
+    md2 = re.sub(r'\s*[:：]?\s*\(?구분\s*불가\s*\(?\s*(true|false)\s*\)?\)?', '', md2, flags=re.I)   # 내부 값 누출
+    L = md2.splitlines()                                     # 내용 없는 선택 섹션 제목 제거
+    L = [l for i, l in enumerate(L) if not (re.match(r'^#{1,6}\s', l) and any(rx.search(l) for rx in SECTIONS.values())
+                                            and next((x for x in L[i + 1:] if x.strip()), '#').startswith('#'))]
+    return re.sub(r'\n{3,}', '\n\n', '\n'.join(L))
 
 
 def _fix_header(md: str, no: str, label: str | None = None) -> str:
@@ -242,7 +246,10 @@ def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit, label: str | None = N
     allowed = results_text + f' {no} {date.today().isoformat()} {test_id} {label} 240 25'
     if not final:
         return report_markdown(dg, test_id, no, label), 'HCX 응답 없음 → 템플릿'
-    final = tidy_sections(ensure_verdict(_fix_header(final, no, label), dg))
+    final = ensure_verdict(_fix_header(final, no, label), dg)
+    tidied = tidy_sections(final, dg)
+    cleaned = len(final.splitlines()) - len(tidied.splitlines())
+    final = tidied
     run_agent.last_draft = final
     bad = validate_report(final, allowed)
     if bad:
@@ -250,7 +257,7 @@ def run_agent(dg: Diagnosis, test_id: str, hcx: HCX, emit, label: str | None = N
     sem = check_semantics(final, dg)
     if sem:
         return report_markdown(dg, test_id, no, label), f"사실 검증 실패({'; '.join(sem[:2])}) → 템플릿"
-    return final, f'HCX 작성 · 수치 {len(set(_nums(final)))}개·부품·판정 원데이터 대조 통과'
+    return final, f'HCX 작성 · 수치 {len(set(_nums(final)))}개·부품·판정 원데이터 대조 통과' + (' · 해당 없는 섹션 정리' if cleaned > 0 else '')
 
 
 CHAT_SYSTEM = """너는 통합시험 검사 Agent다. 진단 결과·검사성적서·FAA AC 43.13-1B 조항만 근거로 검사자 질문에 한국어로 짧게(4문장 이내) 답한다.

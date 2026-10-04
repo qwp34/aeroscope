@@ -249,7 +249,7 @@ async def _rejudge(test_id: str, sess: dict, value: str):
             md2, _ = await asyncio.to_thread(chat_answer, hcx, dg, sess['report'],
                                              f'검사자 확인 결과({s})를 반영해 검사성적서 전체를 같은 형식으로 다시 써줘. 숫자는 기존 성적서 값만 사용. 근거 조항 섹션은 쓰지 마.', False)
             allowed = sess['report'] + json.dumps([tool_result(dg, t) for t in CORE], ensure_ascii=False) + f' {no}'
-            md2 = tidy_sections(ensure_verdict(_fix_header(md2, no, sess.get('label')), dg))
+            md2 = tidy_sections(ensure_verdict(_fix_header(md2, no, sess.get('label')), dg), dg)
             bad = validate_report(md2, allowed) + check_semantics(md2, dg, extra_ok=(cleared, meta['check'], meta['other']))
             if not bad:
                 md, note = md2, '검사자 확인 반영 (HCX · 수치 대조 통과)'
