@@ -326,3 +326,13 @@ button { font: inherit; color: inherit; }
 .test-card .kv { grid-template-columns: 48px 1fr; font-size: 12.5px; }
 .test-card .kv dt { color: var(--ink-3); }
 .test-card .hint { padding-top: 8px; border-top: 1px solid var(--line); }
+
+/* ───────── 시험 기록 업로드 (헤더) ───────── */
+.upload-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13px; color: var(--ink-2); }
+.upload-btn:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-3); }
+.upload-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; border: 1px solid #3dd68c66; background: #3dd68c14; font-size: 12px; color: var(--ink-2); max-width: 300px; }
+.upload-chip .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; color: var(--ink); }
+.upload-chip.is-bad { border-color: #ff5c5c66; background: #ff5c5c14; }
+.chip-x { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #ffffff14; color: var(--ink-2); font-size: 10px; cursor: pointer; }
+.chip-x:hover { background: #ffffff2a; color: var(--ink); }
+.upload-bad { color: var(--cause); }

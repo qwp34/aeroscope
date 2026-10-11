@@ -34,6 +34,18 @@ export default function App() {
   const [hoverId, setHoverId] = useState<string | null>(null);       // 마우스 올린 부품 (툴팁)
   const [zoomId, setZoomId] = useState<string | null>(null);         // 더블클릭 줌인
   const [filter, setFilter] = useState<Set<ViewState> | null>(null); // 범례 필터 (켜진 상태들)
+  /* 시험 기록 업로드 (데모): 파일 이름의 Exp 번호로 등록된 시험을 고름. 서버는 같은 원본 파일로 판정하므로 내용은 동일
+     — 아직 임의 파일 업로드 엔드포인트는 없음. 등록 안 된 파일이면 안내 */
+  const [upload, setUpload] = useState<{ name: string; size: number; ok: boolean } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const onUpload = (f: File | undefined) => {
+    if (!f) return;
+    const m = /Exp_(\d+(?:_\w+?)?)_pb|Exp_(\d+(?:_[0-9a-z]+)?)/i.exec(f.name);
+    const key = (m?.[1] ?? m?.[2] ?? '').toLowerCase();
+    const sc = key ? SCENARIOS.find(s => s.apiId.toLowerCase().includes(`exp_${key}`)) : undefined;
+    setUpload({ name: f.name, size: f.size, ok: !!sc });
+    if (sc) changeTest(sc.testId);
+  };
   const toggleFilter = (s: ViewState) => setFilter(f => {
     const n = new Set(f ?? []);
     if (n.has(s)) n.delete(s); else n.add(s);
@@ -120,6 +132,17 @@ export default function App() {
         </div>
         <div className="meta">
           {diag.verdict && <span className={`verdict verdict-${diag.verdict.result}`}>{diag.verdict.text}</span>}
+          <input ref={fileRef} type="file" accept=".txt" hidden onChange={e => { onUpload(e.target.files?.[0]); e.target.value = ''; }} />
+          <button className="btn upload-btn" disabled={diag.running} onClick={() => fileRef.current?.click()} title="ADAPT 시험 기록(.txt) 업로드">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M8 11V3M4.5 6.5 8 3l3.5 3.5M2.5 11.5v2h11v-2" /></svg>
+            시험 기록 업로드
+          </button>
+          {upload && (
+            <span className={`upload-chip${upload.ok ? '' : ' is-bad'}`} title={upload.ok ? '업로드한 시험 기록으로 진단합니다' : '등록된 시험 기록이 아닙니다'}>
+              <span className="mono">{upload.name}</span> · {(upload.size / 1024).toFixed(0)} KB
+              <button className="chip-x" onClick={() => setUpload(null)} aria-label="업로드 해제">✕</button>
+            </span>
+          )}
           <label className="test-pick" title={`가상 호기 번호 · 데이터 ${scenarioOf(testId).source}`}>
             <span>{AIRCRAFT_TYPE}</span>
             <select value={testId} disabled={diag.running} onChange={e => changeTest(e.target.value)}>
@@ -182,7 +205,7 @@ export default function App() {
           <div className="panel">
             {PLACE_MODE
               ? <PlacementPanel mapping={mapping} nodes={nodes} activeId={placeId} setActiveId={setPlaceId} depth={depth} setDepth={setDepth} />
-              : <DiagnosisPanel diag={diag} scenario={scenarioOf(testId)} nodes={nodes} onRetry={() => startRun()} onMock={() => startRun(true)} />}
+              : <DiagnosisPanel diag={diag} scenario={scenarioOf(testId)} nodes={nodes} upload={upload} onRetry={() => startRun()} onMock={() => startRun(true)} />}
           </div>
           {!PLACE_MODE && <ChatBox lines={diag.chat} busy={diag.chatBusy} ready={diag.steps.length > 0 && !diag.running} onSend={chat} />}
         </aside>

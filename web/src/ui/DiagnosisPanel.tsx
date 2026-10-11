@@ -14,13 +14,15 @@ const TOOL_LABEL: Record<string, string> = {
   propagate_effect: '영향 범위 분석',
   check_sensor_consistency: '불량 / 측정 이상 판별',
   recommend_inspection: '점검 순서 권고',
+  search_standard: '기준 조항 검색',
   generate_report: '검사성적서 작성',
 };
 
-interface Props { diag: DiagnosisState; scenario: Scenario; nodes: MappingNode[]; onRetry: () => void; onMock: () => void }
+type Upload = { name: string; size: number; ok: boolean } | null;
+interface Props { diag: DiagnosisState; scenario: Scenario; nodes: MappingNode[]; upload?: Upload; onRetry: () => void; onMock: () => void }
 
 /* 진단 전: 지금 고른 호기의 시험 정보 카드 (뭘 진단하는지 먼저 보이게). 정답(고장 종류)은 안 보여 줌 */
-function TestCard({ scenario, nodes }: { scenario: Scenario; nodes: MappingNode[] }) {
+function TestCard({ scenario, nodes, upload }: { scenario: Scenario; nodes: MappingNode[]; upload?: Upload }) {
   const parts = nodes.filter(n => n.kind !== 'sensor').length;
   const sensors = nodes.filter(n => n.kind === 'sensor').length;
   return (
@@ -37,13 +39,14 @@ function TestCard({ scenario, nodes }: { scenario: Scenario; nodes: MappingNode[
         <dt>기록</dt><dd><span className="mono">{TEST_INFO.duration_s} s</span> · <span className="mono">{TEST_INFO.channels} ch</span> · {TEST_INFO.rate}</dd>
         <dt>대상</dt><dd>부품 <span className="mono">{parts}</span> · 센서 <span className="mono">{sensors}</span></dd>
         <dt>데이터</dt><dd>NASA {scenario.source}</dd>
+        {upload && <><dt>파일</dt><dd className={upload.ok ? '' : 'upload-bad'}><span className="mono">{upload.name}</span>{upload.ok ? ' · 등록된 시험 기록' : ' · 등록되지 않은 기록입니다 (샘플 4건만 지원)'}</dd></>}
       </dl>
       <p className="hint">상단의 <b>진단 실행</b>을 누르면 Agent가 시험 기록을 읽고 원인 부품을 찾는 과정이 여기에 표시됩니다.</p>
     </section>
   );
 }
 
-export function DiagnosisPanel({ diag, scenario, nodes, onRetry, onMock }: Props) {
+export function DiagnosisPanel({ diag, scenario, nodes, upload, onRetry, onMock }: Props) {
   const end = useRef<HTMLDivElement>(null);
   const last = diag.steps[diag.steps.length - 1];
   // 새 단계가 뜨거나 상태가 바뀌면 트레이스 끝으로 따라 내려감 (진단 중에만 — 끝난 뒤 위로 올려 볼 때 방해 안 하게)
@@ -57,7 +60,7 @@ export function DiagnosisPanel({ diag, scenario, nodes, onRetry, onMock }: Props
         {diag.mock && diag.steps.length > 0 && <span className="pill pill-todo mock-tag">목업</span>}
         {diag.stopped && <span className="pill pill-cause mock-tag">중지됨</span>}
       </h2>
-      {diag.steps.length === 0 && !diag.error && <TestCard scenario={scenario} nodes={nodes} />}
+      {diag.steps.length === 0 && !diag.error && <TestCard scenario={scenario} nodes={nodes} upload={upload} />}
       <ol className="trace">
         {diag.steps.map(s => {
           const sev = s.status === 'done' && s.summary ? severityOf(s.summary, id => diag.components[id]?.state) : null;
@@ -67,7 +70,7 @@ export function DiagnosisPanel({ diag, scenario, nodes, onRetry, onMock }: Props
               <span className="mono step-tool">{s.tool}()</span>
               {s.elapsed_ms != null && <span className="mono step-time">{(s.elapsed_ms / 1000).toFixed(2)}s</span>}
             </div>
-            <div className="step-label">{TOOL_LABEL[s.tool]}</div>
+            <div className="step-label">{TOOL_LABEL[s.tool] ?? s.tool}</div>
             {s.summary && <div className="step-out">{highlight(s.summary, id => diag.components[id]?.state)}</div>}
           </li>
           );

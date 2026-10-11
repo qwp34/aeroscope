@@ -53,7 +53,7 @@ export interface AgentStepEvent {
   seq: number;
   tool:
     | 'load_test_data' | 'detect_anomaly' | 'isolate_fault' | 'propagate_effect'
-    | 'check_sensor_consistency' | 'recommend_inspection' | 'generate_report';
+    | 'check_sensor_consistency' | 'recommend_inspection' | 'search_standard' | 'generate_report';   // search_standard: FAA AC 43.13-1B 기준 조항 검색
   status: 'running' | 'done' | 'failed';
   elapsed_ms?: number;
   summary?: string;
